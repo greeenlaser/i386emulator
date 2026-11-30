@@ -1,0 +1,39 @@
+//Build script for use with kalamake. Read more at https://github.com/kalakit/kalamake
+
+#version 2.0
+
+#references
+name_bin: "i386emulator"
+dir_release: "build/temp/release-"
+dir_debug: "build/temp/debug-"
+
+#global
+compilerlauncher: "ccache"
+compiler: "clang++"
+standard: "c++20"
+binarytype: "static"
+sources: "src"
+headers: "include", "../external/kalaheaders/include"
+defines: "LIB_STATIC"
+warninglevel: "normal"
+customflags: "export-compile-commands", "export-vscode-sln"
+
+#profile debug-windows
+binaryname: "${name_bin}d"
+buildtype: "debug"
+buildpath: "${dir_debug}windows"
+
+#profile release-windows
+binaryname: "${name_bin}"
+buildtype: "minsizerel"
+buildpath: "${dir_release}windows"
+
+#profile debug-linux
+binaryname: "lib${name_bin}d"
+buildtype: "debug"
+buildpath: "${dir_debug}linux"
+
+#profile release-linux
+binaryname: "lib${name_bin}"
+buildtype: "minsizerel"
+buildpath: "${dir_release}linux"

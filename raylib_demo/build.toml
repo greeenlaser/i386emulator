@@ -1,0 +1,40 @@
+[project]
+name="raylib_demo"
+version="0-0-1"
+kmake="project.kmake"
+
+[references]
+dir_rl="../../../_forks/raylib/_build/build/6-2"
+dir_kc="../../kalacli/build/2-0-0"
+dir_kh="../../kalaheaders"
+ext_rl="../external/raylib"
+ext_kh="../external/kalaheaders"
+ext_kc="../external/kalacli"
+
+[windows-sync]
+rl_stuff=[ "${dir_rl}", "${ext_rl}", "copy" ]
+kc_stuff=[ "${dir_kc}", "${ext_kc}", "copy" ]
+kh_license=[ "${dir_kh}/LICENSE.md", "${ext_kh}/LICENSE.md", "copy" ]
+kh_readme=[ "${dir_kh}/README.md", "${ext_kh}/README.md", "copy" ]
+kh_include=[ "${dir_kh}/include", "${ext_kh}/include", "copy" ]
+kc_junk_kh=[ "${ext_kc}/kalaheaders", "", "delete" ]
+
+[windows-post-build-sync]
+rldemo_bin_rel=[ "build/temp/release-windows/raylib_demo.exe", "build/${version}/raylib_demo-windows.exe", "copy" ]
+rldemo_bin_deb=[ "build/temp/debug-windows/raylib_demo.exe", "build/${version}/raylib_demo-windowsd.exe", "copy" ]
+rldemo_license=[ "../LICENSE.md", "build/${version}/LICENSE.md", "copy" ]
+rldemo_readme=[ "../README.md", "build/${version}/README.md", "copy" ]
+
+[linux-sync]
+rl_stuff=[ "${dir_rl}", "${ext_rl}", "copy" ]
+kc_stuff=[ "${dir_kc}", "${ext_kc}", "copy" ]
+kh_license=[ "${dir_kh}/LICENSE.md", "${ext_kh}/LICENSE.md", "copy" ]
+kh_readme=[ "${dir_kh}/README.md", "${ext_kh}/README.md", "copy" ]
+kh_include=[ "${dir_kh}/include", "${ext_kh}/include", "copy" ]
+kc_junk_kh=[ "${ext_kc}/kalaheaders", "", "delete" ]
+
+[linux-post-build-sync]
+rldemo_bin_rel=[ "build/temp/release-linux/raylib_demo", "build/${version}/raylib_demo-linux", "copy" ]
+rldemo_bin_deb=[ "build/temp/debug-linux/raylib_demo", "build/${version}/raylib_demo-linuxd", "copy" ]
+rldemo_license=[ "../LICENSE.md", "build/${version}/LICENSE.md", "copy" ]
+rldemo_readme=[ "../README.md", "build/${version}/README.md", "copy" ]

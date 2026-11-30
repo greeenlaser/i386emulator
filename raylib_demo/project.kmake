@@ -1,0 +1,91 @@
+//Build script for use with kalamake. Read more at https://github.com/kalakit/kalamake
+
+#version 2.0
+
+#references
+name_bin: "raylib_demo"
+
+dir_debug: "build/temp/debug-"
+dir_release: "build/temp/release-"
+
+//
+// I386 EMULATOR
+//
+name_i386: "i386emulator"
+dir_i386: "../emulator/build/0-0-1"
+//
+// RAYLIB
+//
+name_rl: "raylib"
+dir_rl: "../external/raylib"
+//
+// KALACLI
+//
+name_kc: "kalacli"
+dir_kc: "../external/kalacli"
+
+links_win_deb:
+    "${dir_i386}/${name_i386}d.lib",
+    "${dir_rl}/${name_rl}d.lib",
+    "${dir_kc}/${name_kc}d.lib"
+links_win_rel:
+    "${dir_i386}/${name_i386}.lib",
+    "${dir_rl}/${name_rl}.lib",
+    "${dir_kc}/${name_kc}.lib"
+links_lin_deb:
+    "${dir_i386}/lib${name_i386}d.a",
+    "${dir_rl}/lib${name_rl}d.a",
+    "${dir_kc}/lib${name_kc}d.a"
+links_lin_rel:
+    "${dir_i386}/lib${name_i386}.a",
+    "${dir_rl}/lib${name_rl}.a",
+    "${dir_kc}/lib${name_kc}.a"
+
+//links_win:
+//links_lin:
+
+comm_objcopy: "objcopy --remove-section .note.gnu.property"
+
+#global
+compilerlauncher: "ccache"
+compiler: "clang++"
+binaryname: "${name_bin}"
+binarytype: "executable"
+standard: "c++20"
+sources: "src"
+headers:
+    "include",
+    "${dir_i386}/include",
+    "${dir_rl}/include",
+    "${dir_rl}/include/external/glfw/include",
+    "${dir_kc}/include",
+    "../external/kalaheaders/include"
+warninglevel: "normal"
+defines: "LIB_STATIC"
+customflags: "export-compile-commands", "export-vscode-sln"
+
+#profile debug-windows
+buildtype: "debug"
+buildpath: "${dir_debug}windows"
+links: "${links_win_deb}" //, "${links_win_only}"
+
+#profile release-windows
+buildtype: "release"
+buildpath: "${dir_release}windows"
+//customflags: no-console
+links: "${links_win_rel}" //, "${links_win_only}"
+
+#profile debug-linux
+buildtype: "debug"
+buildpath: "${dir_debug}linux"
+links: "${links_lin_deb}" //, "${links_lin}"
+//strips stupid avx requirements that cachyos seems to add for no reason
+postbuildaction: "${comm_objcopy} ${dir_debug}linux/${name_bin}"
+
+#profile release-linux
+buildtype: "release"
+buildpath: "${dir_release}linux"
+links: "${links_lin_rel}" //, "${links_lin}"
+//strips stupid avx requirements that cachyos seems to add for no reason
+postbuildaction: "${comm_objcopy} ${dir_release}linux/${name_bin}"
+postbuildaction: "strip --strip-unneeded ${dir_release}linux/${name_bin}"
