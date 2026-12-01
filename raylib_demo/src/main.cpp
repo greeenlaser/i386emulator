@@ -12,6 +12,7 @@
 
 #include "core/i386_core.hpp"
 #include "hardware/i386_ram.hpp"
+#include "hardware/i386_vga.hpp"
 #include "hardware/i386_disk.hpp"
 
 #include "core/rldemo_core.hpp"
@@ -25,6 +26,7 @@ using KalaCLI::COMMAND_PREFIX;
 
 using i386::Core::i386Core;
 using i386::Hardware::VirtualRAM;
+using i386::Hardware::VirtualVGA;
 using i386::Hardware::VirtualDisk;
 
 using RaylibDemo::Core::RaylibDemoCore;
@@ -38,29 +40,229 @@ using std::span;
 
 static constexpr string_view I386_EMULATOR_VERSION = "0.0.1";
 
-//Max allowed bytes of hex data that can be written once via --ram write or --disk write
-static constexpr u16 MAX_HEX_SIZE = 4096;
+//Max allowed bytes of hex data that can be read or written manually,
+//prevents very large writes and reads that KalaCLI may struggle with
+static constexpr u16 MAX_HEX_SIZE = 512;
 
-static bool IsValidHex(const string& value)
+enum class ReadWriteTarget
 {
-    if (value.empty()
-        || value.size() % 2 != 0
-        || value.size() / 2 > MAX_HEX_SIZE)
+    RAM,
+    VGA,
+    DISK
+};
+
+static string VerifyWritableReadableCommand(const vector<string>& params)
+{
+    if (params.size() < 3)
     {
-        return false;
+        return "ERROR: Too few arguments! This command requires a target action, address and value.";
+    }
+    if (params.size() > 3)
+    {
+        return "ERROR: Too many arguments! This command can only have a target action, address and value.";
     }
 
-    for (const char c : value)
-    {
-        if (!((c >= '0' && c <= '9')
-            || (c >= 'A' && c <= 'F')
-            || (c >= 'a' && c <= 'f')))
+    return "";
+}
+
+static string VerifyRead(
+    const vector<string>& params,
+    ReadWriteTarget target)
+{
+    auto read_target = [](
+        const ReadWriteTarget target,
+        const u64 address,
+        const u64 size) -> span<const u8>
         {
-            return false;
-        }
+            switch (target)
+            {
+            default:
+            case ReadWriteTarget::RAM:
+            {
+                return VirtualRAM::Read(
+                    scast<u32>(address),
+                    scast<u32>(size));
+            }
+            case ReadWriteTarget::VGA:
+            {
+                return VirtualVGA::Read(
+                    scast<u32>(address),
+                    scast<u32>(size));
+            }
+            case ReadWriteTarget::DISK:
+            {
+                return VirtualDisk::Read(
+                    address,
+                    size);
+            }
+            }
+
+            return {};
+        };
+
+    const bool isU32 = target != ReadWriteTarget::DISK;
+
+    u32 address32{};
+    u64 address64{};
+    string err = isU32
+        ? StringToInt(params[1], address32)
+        : StringToInt(params[1], address64);
+    if (!err.empty())
+    {
+        return "ERROR: Failed to read from target because second parameter (address) was invalid! Reason: " + err;
     }
 
-    return true;
+    u32 size32{};
+    u64 size64{};
+    err = isU32
+        ? StringToInt(params[2], size32)
+        : StringToInt(params[2], size64);
+    if (!err.empty())
+    {
+        return "ERROR: Failed to read from target because third parameter (size) was invalid! Reason: " + err;
+    }
+
+    if (size32 > MAX_HEX_SIZE
+        || size64 > MAX_HEX_SIZE)
+    {
+        return "ERROR: Failed to read from target because third parameter (size) was too big!";
+    }
+
+    span<const u8> result = read_target(
+        target,
+        (isU32 ? address32 : address64),
+        (isU32 ? size32 : size64));
+
+    if (result.empty())
+    {
+        return "ERROR: Failed to read from target because read operation failed!";
+    }
+
+    string resultStr{};
+    resultStr.reserve(result.size() * 2);
+
+    for (const u8 byte : result)
+    {
+        string hex{};
+        DecToHex(byte, hex, true);
+        resultStr += hex;
+    }
+
+    KalaCLICore::AppendToPage(
+        "Read result from target - "
+        "address: " + params[1] 
+        + ", size: " + params[2] 
+        + ", result: " + resultStr);
+
+    return "";
+}
+static string VerifyWrite(
+    const vector<string>& params,
+    ReadWriteTarget target)
+{
+    auto is_valid_hex = [](const string& value) -> bool
+        {
+            if (value.empty()
+                || value.size() % 2 != 0
+                || value.size() / 2 > MAX_HEX_SIZE)
+            {
+                return false;
+            }
+
+            for (const char c : value)
+            {
+                if (!((c >= '0' && c <= '9')
+                    || (c >= 'A' && c <= 'F')
+                    || (c >= 'a' && c <= 'f')))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
+    auto write_to_target = [](
+        ReadWriteTarget target,
+        u64 address,
+        span<const u8> data) -> void
+        {
+            switch (target)
+            {
+            default:
+            case ReadWriteTarget::RAM:
+            {
+                VirtualRAM::Write(
+                    scast<u32>(address),
+                    data);
+
+                return;
+            }
+            case ReadWriteTarget::VGA:
+            {
+                VirtualVGA::Write(
+                    scast<u32>(address),
+                    data);
+                    
+                return;
+            }
+            case ReadWriteTarget::DISK:
+            {
+                VirtualDisk::Write(
+                    address,
+                    data);
+                    
+                return;
+            }
+            }
+        };
+
+    const bool isU32 = target != ReadWriteTarget::DISK;
+
+    u32 address32{};
+    u64 address64{};
+    string err = isU32 
+        ? StringToInt(params[1], address32)
+        : StringToInt(params[1], address64);
+    if (!err.empty())
+    {
+        return 
+            "ERROR: Failed to write to target because "
+            "second parameter (address) was invalid! Reason: " + err;
+    }
+
+    if (!is_valid_hex(params[2]))
+    {
+        return
+            "ERROR: Failed to write to target because third parameter (data) "
+            "is not a hexadecimal string or its size is invalid!";
+    }
+
+    string_view hex = params[2];
+
+    vector<u8> data{};
+    data.reserve(hex.size() / 2);
+
+    for (size_t i = 0; i < hex.size(); i += 2)
+    {
+        u64 byte{};
+        string err = HexToDec(
+            hex.substr(i, 2),
+            byte);
+        if (!err.empty())
+        {
+            return "ERROR: Failed to write to target! Reason: " + err;
+        }
+
+        data.push_back(scast<u8>(byte));
+    }
+
+    write_to_target(
+        target,
+        (isU32 ? address32 : address64),
+        data);
+
+    return "";
 }
 
 static void Command_Version(const vector<string>& _)
@@ -68,175 +270,85 @@ static void Command_Version(const vector<string>& _)
     KalaCLICore::AppendToPage("i386 emulator " + string(I386_EMULATOR_VERSION));
 }
 
-static void Command_Power_On_Emulator(const vector<string>& params)
+static void Command_Power_Actions(const vector<string>& params)
 {
+    if (params.size() < 1)
+    {
+        KalaCLICore::AppendToPage("ERROR: Too few arguments! This command requires a target action.");
+
+        return;
+    }
     if (params.size() > 1)
     {
-        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command does not support any parameters.");
+        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command can only have a target action.");
 
         return;
     }
 
-    i386Core::PowerOn();
-}
-static void Command_Power_On_Emulator_And_Display(const vector<string>& params)
-{
-    if (params.size() > 1)
+    if (params[0] == "on")
     {
-        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command does not support any parameters.");
+        i386Core::PowerOn();
+        RaylibDemoCore::Initialize();
+
+        return;
+    }
+    else if (params[0] == "off")
+    {
+        if (RaylibDemoCore::IsInitialized()) RaylibDemoCore::Shutdown();
+        i386Core::PowerOff();
 
         return;
     }
 
-    i386Core::PowerOn();
-    RaylibDemoCore::Initialize();
-}
-static void Command_Power_Off_Emulator(const vector<string>& params)
-{
-    if (params.size() > 1)
-    {
-        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command does not support any parameters.");
-
-        return;
-    }
-
-    if (RaylibDemoCore::IsInitialized()) RaylibDemoCore::Shutdown();
-    i386Core::PowerOff();
-}
-
-static void Command_Display_On(const vector<string>& params)
-{
-    if (params.size() > 1)
-    {
-        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command does not support any parameters.");
-
-        return;
-    }
-
-    RaylibDemoCore::Initialize();
-}
-static void Command_Display_Off(const vector<string>& params)
-{
-    if (params.size() > 1)
-    {
-        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command does not support any parameters.");
-
-        return;
-    }
-
-    RaylibDemoCore::Shutdown();
+    KalaCLICore::AppendToPage("ERROR: Unknown target action, only 'on' and 'off' are currently supported.");
 }
 
 static void Command_RAM_Actions(const vector<string>& params)
 {
-    if (params.size() < 3)
+    string err = VerifyWritableReadableCommand(params);
+    if (!err.empty())
     {
-        KalaCLICore::AppendToPage("ERROR: Too few arguments! This command requires a target action, address and value.");
-
-        return;
-    }
-    if (params.size() > 3)
-    {
-        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command can only have a target action, address and value.");
-
+        KalaCLICore::AppendToPage(err);
         return;
     }
 
     if (params[0] == "read")
     {
-        u32 address{};
-        string err = StringToInt(params[1], address);
-        if (!err.empty())
-        {
-            KalaCLICore::AppendToPage("ERROR: Failed to read from RAM because second parameter (address) was invalid! Reason: " + err);
-        
-            return;
-        }
-
-        u32 size{};
-        err = StringToInt(params[2], size);
-        if (!err.empty())
-        {
-            KalaCLICore::AppendToPage("ERROR: Failed to read from RAM because third parameter (size) was invalid! Reason: " + err);
-        
-            return;
-        }
-
-        span<const u8> result = VirtualRAM::Read(
-            address,
-            size);
-
-        if (result.empty())
-        {
-            KalaCLICore::AppendToPage("ERROR: Failed to read from RAM because read operation failed!");
-        
-            return;
-        }
-
-        string resultStr{};
-        resultStr.reserve(result.size() * 2);
-
-        for (const u8 byte : result)
-        {
-            string hex{};
-            DecToHex(byte, hex, true);
-            resultStr += hex;
-        }
-
-        KalaCLICore::AppendToPage(
-            "Read result from RAM - "
-            "address: " + params[1] 
-            + ", size: " + params[2] 
-            + ", result: " + resultStr);
+        err = VerifyRead(params, ReadWriteTarget::RAM);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
 
         return;
     }
     else if (params[0] == "write")
     {
-        u32 address{};
-        string err = StringToInt(params[1], address);
-        if (!err.empty())
-        {
-            KalaCLICore::AppendToPage(
-                "ERROR: Failed to write to RAM because "
-                "second parameter (address) was invalid! Reason: " + err);
-        
-            return;
-        }
+        err = VerifyWrite(params, ReadWriteTarget::RAM);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
 
-        if (!IsValidHex(params[2]))
-        {
-            KalaCLICore::AppendToPage(
-                "ERROR: Failed to write to RAM because third parameter (data) "
-                "is not a hexadecimal string or its size is invalid!");
+        return;
+    }
 
-            return;
-        }
+    KalaCLICore::AppendToPage("ERROR: Unknown target action, only 'read' and 'write' are currently supported.");
+}
+static void Command_VGA_Actions(const vector<string>& params)
+{
+    string err = VerifyWritableReadableCommand(params);
+    if (!err.empty())
+    {
+        KalaCLICore::AppendToPage(err);
+        return;
+    }
 
-        string_view hex = params[2];
+    if (params[0] == "read")
+    {
+        err = VerifyRead(params, ReadWriteTarget::VGA);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
 
-        vector<u8> data{};
-        data.reserve(hex.size() / 2);
-
-        for (size_t i = 0; i < hex.size(); i += 2)
-        {
-            u64 byte{};
-            string err = HexToDec(
-                hex.substr(i, 2),
-                byte);
-            if (!err.empty())
-            {
-                KalaCLICore::AppendToPage("ERROR: Failed to write to RAM! Reason: " + err);
-
-                return;
-            }
-
-            data.push_back(scast<u8>(byte));
-        }
-
-        VirtualRAM::Write(
-            address,
-            data);
+        return;
+    }
+    else if (params[0] == "write")
+    {
+        err = VerifyWrite(params, ReadWriteTarget::VGA);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
 
         return;
     }
@@ -245,114 +357,24 @@ static void Command_RAM_Actions(const vector<string>& params)
 }
 static void Command_Disk_Actions(const vector<string>& params)
 {
-    if (params.size() < 3)
+    string err = VerifyWritableReadableCommand(params);
+    if (!err.empty())
     {
-        KalaCLICore::AppendToPage("ERROR: Too few arguments! This command requires a target action, address and value.");
-
-        return;
-    }
-    if (params.size() > 3)
-    {
-        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command can only have a target action, address and value.");
-
+        KalaCLICore::AppendToPage(err);
         return;
     }
 
     if (params[0] == "read")
     {
-        u64 address{};
-        string err = StringToInt(params[1], address);
-        if (!err.empty())
-        {
-            KalaCLICore::AppendToPage("ERROR: Failed to read from disk because second parameter (address) was invalid! Reason: " + err);
-        
-            return;
-        }
-
-        u64 size{};
-        err = StringToInt(params[2], size);
-        if (!err.empty())
-        {
-            KalaCLICore::AppendToPage("ERROR: Failed to read from disk because third parameter (size) was invalid! Reason: " + err);
-        
-            return;
-        }
-
-        span<const u8> result = VirtualDisk::Read(
-            address,
-            size);
-
-        if (result.empty())
-        {
-            KalaCLICore::AppendToPage("ERROR: Failed to read from disk because read operation failed!");
-        
-            return;
-        }
-
-        string resultStr{};
-        resultStr.reserve(result.size() * 2);
-
-        for (const u8 byte : result)
-        {
-            string hex{};
-            DecToHex(byte, hex, true);
-            resultStr += hex;
-        }
-
-        KalaCLICore::AppendToPage(
-            "Read result from disk - "
-            "address: " + params[1] 
-            + ", size: " + params[2] 
-            + ", result: " + resultStr);
+        err = VerifyRead(params, ReadWriteTarget::DISK);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
 
         return;
     }
     else if (params[0] == "write")
     {
-        u64 address{};
-        string err = StringToInt(params[1], address);
-        if (!err.empty())
-        {
-            KalaCLICore::AppendToPage(
-                "ERROR: Failed to write to disk because "
-                "second parameter (address) was invalid! Reason: " + err);
-        
-            return;
-        }
-
-        if (!IsValidHex(params[2]))
-        {
-            KalaCLICore::AppendToPage(
-                "ERROR: Failed to write to disk because third parameter (data) "
-                "is not a hexadecimal string or its size is invalid!");
-
-            return;
-        }
-
-        string_view hex = params[2];
-
-        vector<u8> data{};
-        data.reserve(hex.size() / 2);
-
-        for (size_t i = 0; i < hex.size(); i += 2)
-        {
-            u64 byte{};
-            string err = HexToDec(
-                hex.substr(i, 2),
-                byte);
-            if (!err.empty())
-            {
-                KalaCLICore::AppendToPage("ERROR: Failed to write to disk! Reason: " + err);
-
-                return;
-            }
-
-            data.push_back(scast<u8>(byte));
-        }
-
-        VirtualDisk::Write(
-            address,
-            data);
+        err = VerifyWrite(params, ReadWriteTarget::DISK);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
 
         return;
     }
@@ -380,43 +402,10 @@ int main(int argc, char* argv[])
     KalaCLICore::AddCommand(
         {
             .allowInHeadlessMode = true,
-            .primaryParam = "power-on",
+            .primaryParam = "power",
             .description =
-                "Turn on the emulator.",
-            .targetFunction = [](const vector<string>& params) { Command_Power_On_Emulator(params); }
-        });
-    KalaCLICore::AddCommand(
-        {
-            .allowInHeadlessMode = true,
-            .primaryParam = "pd-on",
-            .description =
-                "Turn on the emulator and the display.",
-            .targetFunction = [](const vector<string>& params) { Command_Power_On_Emulator_And_Display(params); }
-        });
-    KalaCLICore::AddCommand(
-        {
-            .allowInHeadlessMode = true,
-            .primaryParam = "power-off",
-            .description =
-                "Turn off the emulator.",
-            .targetFunction = [](const vector<string>& params) { Command_Power_Off_Emulator(params); }
-        });
-
-    KalaCLICore::AddCommand(
-        {
-            .allowInHeadlessMode = true,
-            .primaryParam = "display-on",
-            .description =
-                "Turn on the emulator display.",
-            .targetFunction = [](const vector<string>& params) { Command_Display_On(params); }
-        });
-    KalaCLICore::AddCommand(
-        {
-            .allowInHeadlessMode = true,
-            .primaryParam = "display-off",
-            .description =
-                "Turn off the emulator display.",
-            .targetFunction = [](const vector<string>& params) { Command_Display_Off(params); }
+                "Turn on the emulator with 'on', turn off the emulator with 'off'.",
+            .targetFunction = [](const vector<string>& params) { Command_Power_Actions(params); }
         });
 
     KalaCLICore::AddCommand(
@@ -424,15 +413,23 @@ int main(int argc, char* argv[])
             .allowInHeadlessMode = true,
             .primaryParam = "ram",
             .description =
-                "Various RAM related actions. Currently supports read (address and size) and write (address and hex data).",
+                "Read (address and size) and write (address and hex data) RAM data.",
             .targetFunction = [](const vector<string>& params) { Command_RAM_Actions(params); }
+        });
+    KalaCLICore::AddCommand(
+        {
+            .allowInHeadlessMode = true,
+            .primaryParam = "vga",
+            .description =
+                "Read (address and size) and write (address and hex data) VGA data.",
+            .targetFunction = [](const vector<string>& params) { Command_VGA_Actions(params); }
         });
     KalaCLICore::AddCommand(
         {
             .allowInHeadlessMode = true,
             .primaryParam = "disk",
             .description =
-                "Various disk related actions. Currently supports read (address and size) and write (address and hex data).",
+                "Read (address and size) and write (address and hex data) disk data.",
             .targetFunction = [](const vector<string>& params) { Command_Disk_Actions(params); }
         });
 

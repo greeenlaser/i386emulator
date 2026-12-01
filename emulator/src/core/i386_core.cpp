@@ -14,8 +14,8 @@
 #include "core/i386_core.hpp"
 #include "hardware/i386_cpu.hpp"
 #include "hardware/i386_ram.hpp"
+#include "hardware/i386_vga.hpp"
 #include "hardware/i386_disk.hpp"
-#include "hardware/i386_display.hpp"
 
 using KalaHeaders::KalaLog::Log;
 using KalaHeaders::KalaLog::LogType;
@@ -24,8 +24,8 @@ using KalaHeaders::KalaLog::DateFormat;
 
 using i386::Hardware::VirtualCPU;
 using i386::Hardware::VirtualRAM;
+using i386::Hardware::VirtualVGA;
 using i386::Hardware::VirtualDisk;
-using i386::Hardware::VirtualDisplay;
 
 using std::string;
 using std::to_string;
@@ -79,6 +79,19 @@ namespace i386::Core
             return;
         }
 
+        VirtualVGA::Initialize();
+        if (!VirtualVGA::IsInitialized())
+        {
+            Log::Print(
+                "Failed to power on emulator because VGA couldn't be initialized!",
+                "I386_CORE",
+                LogType::LOG_ERROR,
+                2);
+
+            hasStartedPowerOn = false;
+            return;
+        }
+
         VirtualDisk::Initialize();
         if (!VirtualDisk::IsInitialized())
         {
@@ -111,8 +124,8 @@ namespace i386::Core
             return;
         }
 
-        if (VirtualDisplay::IsInitialized()) VirtualDisplay::Shutdown();
         if (VirtualDisk::IsInitialized()) VirtualDisk::Shutdown();
+        if (VirtualVGA::IsInitialized()) VirtualVGA::Shutdown();
         if (VirtualRAM::IsInitialized()) VirtualRAM::Shutdown();
         if (VirtualCPU::IsInitialized()) VirtualCPU::Shutdown();
 

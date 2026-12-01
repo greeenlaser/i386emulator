@@ -11,14 +11,14 @@
 
 #include "log_utils.hpp"
 
-#include "hardware/i386_display.hpp"
+#include "hardware/i386_vga.hpp"
 
 #include "core/rldemo_core.hpp"
 
 using KalaHeaders::KalaLog::Log;
 using KalaHeaders::KalaLog::LogType;
 
-using i386::Hardware::VirtualDisplay;
+using i386::Hardware::VirtualVGA;
 
 using KalaHeaders::KalaMath::vec2;
 
@@ -42,21 +42,20 @@ namespace RaylibDemo::Core
             return;
         }
 
-        if (!VirtualDisplay::IsInitialized()) VirtualDisplay::Initialize();
-        if (!VirtualDisplay::IsInitialized())
+        if (!VirtualVGA::IsInitialized())
         {
             Log::Print(
-                "Failed to initialize raylib window!",
+                "Failed to initialize window because VGA is not initialized!",
                 "RLDEMO_CORE",
                 LogType::LOG_WARNING);
 
             return;
         }
 
-        vec2 resolution = VirtualDisplay::GetResolution();
-        u8 refreshRate = VirtualDisplay::GetRefreshRate();
+        vec2 resolution = VirtualVGA::GetResolution();
+        u8 refreshRate = VirtualVGA::GetRefreshRate();
 
-        InitWindow(resolution.x, resolution.y, "i386 Virtual VirtualDisplay");
+        InitWindow(resolution.x, resolution.y, "i386 Emulator");
         if (!IsWindowReady())
         {
             Log::Print(
@@ -73,7 +72,7 @@ namespace RaylibDemo::Core
         SetTargetFPS(refreshRate);
 
         Image image{};
-        image.data = ccast<u8*>(VirtualDisplay::GetPixelBuffer().data());
+        image.data = ccast<u8*>(VirtualVGA::GetPixelBuffer().data());
         image.width = scast<int>(resolution.x);
         image.height = scast<int>(resolution.y);
         image.mipmaps = 1;
@@ -124,7 +123,7 @@ namespace RaylibDemo::Core
             RaylibDemoCore::Shutdown();
             return;
         }
-        if (!VirtualDisplay::IsInitialized())
+        if (!VirtualVGA::IsInitialized())
         {
             Log::Print(
                 "Shutting down raylib window because emulator display was shut down!",
@@ -137,7 +136,7 @@ namespace RaylibDemo::Core
 
         UpdateTexture(
             displayTexture,
-            VirtualDisplay::GetPixelBuffer().data());
+            VirtualVGA::GetPixelBuffer().data());
 
         BeginDrawing();
 
@@ -170,8 +169,6 @@ namespace RaylibDemo::Core
         }
         
         displayTexture = {};
-
-        if (VirtualDisplay::IsInitialized()) VirtualDisplay::Shutdown();
 
         isInitialized = false;
 

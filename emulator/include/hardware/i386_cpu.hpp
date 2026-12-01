@@ -13,10 +13,10 @@ namespace i386::Hardware
 {
     using std::array;
 
-    //Lowest allowed CPU frequency (1 MHz)
+    //Lowest allowed CPU frequency (1 MHz, lowest reasonable range)
     static constexpr u32 MIN_CPU_FREQUENCY = 1'000'000;
-    //Highest allowed CPU frequency (4 GHz)
-    static constexpr u32 MAX_CPU_FREQUENCY = 4'000'000'000;
+    //Highest allowed CPU frequency (250 MHz, highest reasonable range)
+    static constexpr u32 MAX_CPU_FREQUENCY = 250'000'000;
 
     //Default CPU frequency (33 MHz, historically accurate)
     static constexpr u32 DEFAULT_CPU_FREQUENCY = 33'000'000;
