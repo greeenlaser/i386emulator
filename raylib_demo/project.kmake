@@ -42,7 +42,13 @@ links_lin_rel:
     "${dir_kc}/lib${name_kc}.a"
 
 //links_win:
-//links_lin:
+links_lin:
+    "GL",
+    "X11",
+    "m",
+    "pthread",
+    "dl",
+    "rt"
 
 comm_objcopy: "objcopy --remove-section .note.gnu.property"
 
@@ -78,14 +84,14 @@ links: "${links_win_rel}" //, "${links_win_only}"
 #profile debug-linux
 buildtype: "debug"
 buildpath: "${dir_debug}linux"
-links: "${links_lin_deb}" //, "${links_lin}"
+links: "${links_lin_deb}", "${links_lin}"
 //strips stupid avx requirements that cachyos seems to add for no reason
 postbuildaction: "${comm_objcopy} ${dir_debug}linux/${name_bin}"
 
 #profile release-linux
 buildtype: "release"
 buildpath: "${dir_release}linux"
-links: "${links_lin_rel}" //, "${links_lin}"
+links: "${links_lin_rel}", "${links_lin}"
 //strips stupid avx requirements that cachyos seems to add for no reason
 postbuildaction: "${comm_objcopy} ${dir_release}linux/${name_bin}"
 postbuildaction: "strip --strip-unneeded ${dir_release}linux/${name_bin}"

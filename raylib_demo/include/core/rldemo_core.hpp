@@ -12,6 +12,17 @@ namespace RaylibDemo::Core
     class LIB_API RaylibDemoCore
     {
     public:
-        static void Test_Raylib_Demo();
+        KNODISCARD
+        static bool IsInitialized();
+        //Call once to create the window and the emulator display
+        static void Initialize();
+
+        //Call once per frame to draw to the window
+        //and get the latest pixel buffer from the emulator display
+        static void Update();
+
+        //Call once to destroy the window,
+        //keeps the i386 emulator display alive
+        static void Shutdown();
     };
 }
