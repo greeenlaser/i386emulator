@@ -12,33 +12,83 @@
 #endif
 
 #include "core/i386_core.hpp"
-#include "graphics/i386_display.hpp"
+#include "hardware/i386_cpu.hpp"
+#include "hardware/i386_ram.hpp"
+#include "hardware/i386_disk.hpp"
+#include "hardware/i386_display.hpp"
 
 using KalaHeaders::KalaLog::Log;
 using KalaHeaders::KalaLog::LogType;
 using KalaHeaders::KalaLog::TimeFormat;
 using KalaHeaders::KalaLog::DateFormat;
 
-using i386::Graphics::Display;
+using i386::Hardware::VirtualCPU;
+using i386::Hardware::VirtualRAM;
+using i386::Hardware::VirtualDisk;
+using i386::Hardware::VirtualDisplay;
 
 using std::string;
 using std::to_string;
 
 static bool isPoweredOn{};
+static bool hasStartedPowerOn{};
 
 namespace i386::Core
 {
     bool i386Core::IsPoweredOn() { return isPoweredOn; }
+    bool i386Core::HasStartedPowerOn() { return hasStartedPowerOn; }
 
     void i386Core::PowerOn()
     {
-        if (isPoweredOn)
+        if (isPoweredOn
+            || hasStartedPowerOn)
         {
             Log::Print(
                 "Failed to power on emulator because it is already powered on!",
                 "I386_CORE",
                 LogType::LOG_WARNING);
 
+            return;
+        }
+
+        hasStartedPowerOn = true;
+
+        VirtualCPU::Initialize();
+        if (!VirtualCPU::IsInitialized())
+        {
+            Log::Print(
+                "Failed to power on emulator because CPU couldn't be initialized!",
+                "I386_CORE",
+                LogType::LOG_ERROR,
+                2);
+
+            hasStartedPowerOn = false;
+            return;
+        }
+
+        VirtualRAM::Initialize();
+        if (!VirtualRAM::IsInitialized())
+        {
+            Log::Print(
+                "Failed to power on emulator because RAM couldn't be initialized!",
+                "I386_CORE",
+                LogType::LOG_ERROR,
+                2);
+
+            hasStartedPowerOn = false;
+            return;
+        }
+
+        VirtualDisk::Initialize();
+        if (!VirtualDisk::IsInitialized())
+        {
+            Log::Print(
+                "Failed to power on emulator because disk couldn't be initialized!",
+                "I386_CORE",
+                LogType::LOG_ERROR,
+                2);
+
+            hasStartedPowerOn = false;
             return;
         }
 
@@ -61,8 +111,12 @@ namespace i386::Core
             return;
         }
 
-        if (Display::IsInitialized()) Display::Shutdown();
+        if (VirtualDisplay::IsInitialized()) VirtualDisplay::Shutdown();
+        if (VirtualDisk::IsInitialized()) VirtualDisk::Shutdown();
+        if (VirtualRAM::IsInitialized()) VirtualRAM::Shutdown();
+        if (VirtualCPU::IsInitialized()) VirtualCPU::Shutdown();
 
+        hasStartedPowerOn = false;
         isPoweredOn = false;
 
         Log::Print(

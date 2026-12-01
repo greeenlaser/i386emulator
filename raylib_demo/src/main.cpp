@@ -42,6 +42,18 @@ static void Command_Power_On_Emulator(const vector<string>& params)
 
     i386Core::PowerOn();
 }
+static void Command_Power_On_Emulator_And_Display(const vector<string>& params)
+{
+    if (params.size() > 1)
+    {
+        KalaCLICore::AppendToPage("ERROR: Too many arguments! This command does not support any parameters.");
+
+        return;
+    }
+
+    i386Core::PowerOn();
+    RaylibDemoCore::Initialize();
+}
 static void Command_Power_Off_Emulator(const vector<string>& params)
 {
     if (params.size() > 1)
@@ -55,7 +67,7 @@ static void Command_Power_Off_Emulator(const vector<string>& params)
     i386Core::PowerOff();
 }
 
-static void Command_Open_Window(const vector<string>& params)
+static void Command_Display_On(const vector<string>& params)
 {
     if (params.size() > 1)
     {
@@ -66,7 +78,7 @@ static void Command_Open_Window(const vector<string>& params)
 
     RaylibDemoCore::Initialize();
 }
-static void Command_Close_Window(const vector<string>& params)
+static void Command_Display_Off(const vector<string>& params)
 {
     if (params.size() > 1)
     {
@@ -106,6 +118,14 @@ int main(int argc, char* argv[])
     KalaCLICore::AddCommand(
         {
             .allowInHeadlessMode = true,
+            .primaryParam = "pd-on",
+            .description =
+                "Turn on the emulator and the display.",
+            .targetFunction = [](const vector<string>& params) { Command_Power_On_Emulator_And_Display(params); }
+        });
+    KalaCLICore::AddCommand(
+        {
+            .allowInHeadlessMode = true,
             .primaryParam = "power-off",
             .description =
                 "Turn off the emulator.",
@@ -115,18 +135,18 @@ int main(int argc, char* argv[])
     KalaCLICore::AddCommand(
         {
             .allowInHeadlessMode = true,
-            .primaryParam = "open-window",
+            .primaryParam = "display-on",
             .description =
-                "Open the emulator window.",
-            .targetFunction = [](const vector<string>& params) { Command_Open_Window(params); }
+                "Turn on the emulator display.",
+            .targetFunction = [](const vector<string>& params) { Command_Display_On(params); }
         });
     KalaCLICore::AddCommand(
         {
             .allowInHeadlessMode = true,
-            .primaryParam = "close-window",
+            .primaryParam = "display-off",
             .description =
-                "Close the emulator window.",
-            .targetFunction = [](const vector<string>& params) { Command_Close_Window(params); }
+                "Turn off the emulator display.",
+            .targetFunction = [](const vector<string>& params) { Command_Display_Off(params); }
         });
 
     if (argc > 1)

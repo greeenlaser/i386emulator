@@ -6,7 +6,7 @@
 #include "core_utils.hpp"
 #include "log_utils.hpp"
 
-#include "graphics/i386_display.hpp"
+#include "hardware/i386_display.hpp"
 #include "core/i386_core.hpp"
 
 using KalaHeaders::KalaCore::ContainsValue;
@@ -43,17 +43,17 @@ static void SetPixelBufferColor()
     }
 }
 
-namespace i386::Graphics
+namespace i386::Hardware
 {
-    bool Display::IsInitialized() { return isInitialized; }
-    void Display::Initialize(
+    bool VirtualDisplay::IsInitialized() { return isInitialized; }
+    void VirtualDisplay::Initialize(
         vec2 newResoltion,
         u8 newRefreshRate)
     {
-        if (!i386Core::IsPoweredOn())
+        if (!i386Core::HasStartedPowerOn())
         {
             Log::Print(
-                "Failed to initialize display because emulator was not initialized!",
+                "Failed to initialize display because the emulator was not initialized!",
                 "I386_DISPLAY",
                 LogType::LOG_WARNING);
 
@@ -104,7 +104,7 @@ namespace i386::Graphics
             LogType::LOG_SUCCESS);
     }
 
-    const vector<u8>& Display::GetPixelBuffer()
+    const vector<u8>& VirtualDisplay::GetPixelBuffer()
     {
         static vector<u8> empty{};
 
@@ -120,7 +120,7 @@ namespace i386::Graphics
 
         return pixelBuffer;
     }
-    void Display::SetPixelBuffer(vector<u8>&& newValue)
+    void VirtualDisplay::SetPixelBuffer(vector<u8>&& newValue)
     {
         if (isInitialized)
         {
@@ -136,7 +136,7 @@ namespace i386::Graphics
         pixelBuffer = std::move(newValue);
     }
 
-    vec2 Display::GetResolution()
+    vec2 VirtualDisplay::GetResolution()
     {
         if (!isInitialized)
         {
@@ -150,7 +150,7 @@ namespace i386::Graphics
 
         return resolution;
     }
-    void Display::SetResolution(vec2 newValue)
+    void VirtualDisplay::SetResolution(vec2 newValue)
     {
         if (!isInitialized)
         {
@@ -184,7 +184,7 @@ namespace i386::Graphics
             LogType::LOG_SUCCESS);
     }
 
-    u8 Display::GetRefreshRate() 
+    u8 VirtualDisplay::GetRefreshRate() 
     {
         if (!isInitialized)
         {
@@ -198,7 +198,7 @@ namespace i386::Graphics
 
         return refreshRate;
     }
-    void Display::SetRefreshRate(u8 newValue)
+    void VirtualDisplay::SetRefreshRate(u8 newValue)
     {
         if (!isInitialized)
         {
@@ -230,12 +230,12 @@ namespace i386::Graphics
             LogType::LOG_SUCCESS);
     }
 
-    void Display::Shutdown()
+    void VirtualDisplay::Shutdown()
     {
         if (!isInitialized)
         {
             Log::Print(
-                "Failed to shut down because display is not initialized!",
+                "Failed to shut down display because it is not initialized!",
                 "I386_DISPLAY",
                 LogType::LOG_WARNING);
 

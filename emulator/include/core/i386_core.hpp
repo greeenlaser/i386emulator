@@ -18,8 +18,12 @@ namespace i386::Core
     class LIB_API i386Core
     {
     public:
+        //Returns true if the emulator is already fully powered on
         KNODISCARD
         static bool IsPoweredOn();
+        //Returns true if the emulator is powering on or has already fully powered on
+        KNODISCARD
+        static bool HasStartedPowerOn();
 
         static void PowerOn();
         static void PowerOff();

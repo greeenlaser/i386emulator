@@ -21,8 +21,7 @@ namespace RaylibDemo::Core
         //and get the latest pixel buffer from the emulator display
         static void Update();
 
-        //Call once to destroy the window,
-        //keeps the i386 emulator display alive
+        //Call once to destroy the window and the emulator display
         static void Shutdown();
     };
 }

@@ -11,14 +11,14 @@
 
 #include "log_utils.hpp"
 
-#include "graphics/i386_display.hpp"
+#include "hardware/i386_display.hpp"
 
 #include "core/rldemo_core.hpp"
 
 using KalaHeaders::KalaLog::Log;
 using KalaHeaders::KalaLog::LogType;
 
-using i386::Graphics::Display;
+using i386::Hardware::VirtualDisplay;
 
 using KalaHeaders::KalaMath::vec2;
 
@@ -42,8 +42,8 @@ namespace RaylibDemo::Core
             return;
         }
 
-        if (!Display::IsInitialized()) Display::Initialize();
-        if (!Display::IsInitialized())
+        if (!VirtualDisplay::IsInitialized()) VirtualDisplay::Initialize();
+        if (!VirtualDisplay::IsInitialized())
         {
             Log::Print(
                 "Failed to initialize raylib window!",
@@ -53,10 +53,10 @@ namespace RaylibDemo::Core
             return;
         }
 
-        vec2 resolution = Display::GetResolution();
-        u8 refreshRate = Display::GetRefreshRate();
+        vec2 resolution = VirtualDisplay::GetResolution();
+        u8 refreshRate = VirtualDisplay::GetRefreshRate();
 
-        InitWindow(resolution.x, resolution.y, "i386 Virtual Display");
+        InitWindow(resolution.x, resolution.y, "i386 Virtual VirtualDisplay");
         if (!IsWindowReady())
         {
             Log::Print(
@@ -73,7 +73,7 @@ namespace RaylibDemo::Core
         SetTargetFPS(refreshRate);
 
         Image image{};
-        image.data = ccast<u8*>(Display::GetPixelBuffer().data());
+        image.data = ccast<u8*>(VirtualDisplay::GetPixelBuffer().data());
         image.width = scast<int>(resolution.x);
         image.height = scast<int>(resolution.y);
         image.mipmaps = 1;
@@ -124,7 +124,7 @@ namespace RaylibDemo::Core
             RaylibDemoCore::Shutdown();
             return;
         }
-        if (!Display::IsInitialized())
+        if (!VirtualDisplay::IsInitialized())
         {
             Log::Print(
                 "Shutting down raylib window because emulator display was shut down!",
@@ -137,7 +137,7 @@ namespace RaylibDemo::Core
 
         UpdateTexture(
             displayTexture,
-            Display::GetPixelBuffer().data());
+            VirtualDisplay::GetPixelBuffer().data());
 
         BeginDrawing();
 
@@ -171,7 +171,7 @@ namespace RaylibDemo::Core
         
         displayTexture = {};
 
-        if (Display::IsInitialized()) Display::Shutdown();
+        if (VirtualDisplay::IsInitialized()) VirtualDisplay::Shutdown();
 
         isInitialized = false;
 

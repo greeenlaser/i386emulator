@@ -10,12 +10,7 @@
 
 #include "math_utils.hpp"
 
-namespace i386::Core
-{
-    class i386Core;
-}
-
-namespace i386::Graphics
+namespace i386::Hardware
 {
     using std::array;
     using std::vector;
@@ -46,9 +41,8 @@ namespace i386::Graphics
         85
     };
 
-    class LIB_API Display
+    class LIB_API VirtualDisplay
     {
-    friend class i386::Core::i386Core;
     public:
         static bool IsInitialized();
         //Create a display with your chosen resolution and refresh rate,
