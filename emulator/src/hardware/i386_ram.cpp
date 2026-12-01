@@ -159,44 +159,91 @@ namespace i386::Hardware
             LogType::LOG_SUCCESS);
     }
 
-    void VirtualRAM::StoreInstruction(
+    span<const u8> VirtualRAM::Read(
         u32 address,
-        const Instruction& instruction)
+        u32 size)
     {
         if (!isInitialized)
         {
             Log::Print(
-                "Failed to store instruction to RAM because it has not been initialized!",
+                "Failed to read data from RAM because it has not been initialized!",
                 "I386_RAM",
                 LogType::LOG_WARNING);
 
-            return;
+            return {};
         }
 
-        if (instruction.size == 0
-            || instruction.size > MAX_INSTRUCTION_LENGTH)
+        if (size == 0)
         {
             Log::Print(
-                "Failed to store instruction to RAM because instruction size was invalid!",
+                "Failed to read data from RAM because size was empty!",
                 "I386_RAM",
                 LogType::LOG_WARNING);
 
-            return;
+            return {};
         }
+
         if (address >= ramCapacity)
         {
             Log::Print(
-                "Failed to store instruction to RAM because address '" 
+                "Failed to read data from RAM because address '" 
+                + to_string(address) + "' was outside of RAM capacity '" + GetCapacityString(ramCapacity) + "'!",
+                "I386_RAM",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+        if (size > ramCapacity - address)
+        {
+            Log::Print(
+                "Failed to read data from RAM because data size '" + to_string(size) 
+                + "' exceeded disk capacity '" + GetCapacityString(ramCapacity) + "'!",
+                "I386_RAM",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        return span<const u8>(ramData.data() + address, scast<size_t>(size));
+    }
+    void VirtualRAM::Write(
+        u32 address,
+        span<const u8> data)
+    {
+        if (!isInitialized)
+        {
+            Log::Print(
+                "Failed to write data to RAM because it has not been initialized!",
+                "I386_RAM",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+
+        if (data.empty())
+        {
+            Log::Print(
+                "Failed to write data to RAM because data was empty!",
+                "I386_RAM",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+
+        if (address >= ramCapacity)
+        {
+            Log::Print(
+                "Failed to write data to RAM because address '" 
                 + to_string(address) + "' was outside of RAM capacity '" + GetCapacityString(ramCapacity) + "'!",
                 "I386_RAM",
                 LogType::LOG_WARNING);
 
             return;
         }
-        if (instruction.size > ramCapacity - address)
+        if (data.size() > ramCapacity - address)
         {
             Log::Print(
-                "Failed to store instruction to RAM because instruction size '" + to_string(instruction.size) 
+                "Failed to write data to RAM because data size '" + to_string(data.size()) 
                 + "' exceeded RAM capacity '" + GetCapacityString(ramCapacity) + "'!",
                 "I386_RAM",
                 LogType::LOG_WARNING);
@@ -204,10 +251,10 @@ namespace i386::Hardware
             return;
         }
 
-        for (size_t i = 0; i < instruction.size; i++)
-        {
-            ramData[scast<size_t>(address) + i] = instruction.bytes[i];
-        }
+        memmove(
+            ramData.data() + address,
+            data.data(),
+            data.size());
     }
 
     void VirtualRAM::Shutdown()

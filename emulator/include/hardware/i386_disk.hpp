@@ -7,6 +7,7 @@
 
 #include <string_view>
 #include <filesystem>
+#include <span>
 
 #include "macros.hpp"
 
@@ -14,6 +15,7 @@ namespace i386::Hardware
 {
     using std::string_view;
     using std::filesystem::path;
+    using std::span;
 
     static constexpr string_view DISK_FILE_EXTENSION = ".vdisk";
 
@@ -58,6 +60,16 @@ namespace i386::Hardware
         //highly discouraged to set below existing amount
         //because data loss is unavoidable!
         static void SetCapacity(u64 newValue);
+
+        //Get read-only data from a known address from disk,
+        //returned span becomes invalid when the disk is resized or the emulator is shut down
+        static span<const u8> Read(
+            u64 address,
+            u64 size);
+        //Write data to a known address from disk
+        static void Write(
+            u64 address,
+            span<const u8> data);
 
         static void Shutdown();
     };

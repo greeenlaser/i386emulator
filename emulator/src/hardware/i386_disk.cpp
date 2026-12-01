@@ -199,6 +199,104 @@ namespace i386::Hardware
             LogType::LOG_SUCCESS);
     }
 
+    span<const u8> VirtualDisk::Read(
+        u64 address,
+        u64 size)
+    {
+        if (!isInitialized)
+        {
+            Log::Print(
+                "Failed to read data from disk because it has not been initialized!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        if (size == 0)
+        {
+            Log::Print(
+                "Failed to read data from disk because size was empty!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        if (address >= diskCapacity)
+        {
+            Log::Print(
+                "Failed to read data from disk because address '" 
+                + to_string(address) + "' was outside of disk capacity '" + GetCapacityString(diskCapacity) + "'!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+        if (size > diskCapacity - address)
+        {
+            Log::Print(
+                "Failed to read data from disk because data size '" + to_string(size) 
+                + "' exceeded disk capacity '" + GetCapacityString(diskCapacity) + "'!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        return span<const u8>(diskData.data() + address, scast<size_t>(size));
+    }
+    void VirtualDisk::Write(
+        u64 address,
+        span<const u8> data)
+    {
+        if (!isInitialized)
+        {
+            Log::Print(
+                "Failed to write data to disk because it has not been initialized!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+
+        if (data.empty())
+        {
+            Log::Print(
+                "Failed to write data to disk because data was empty!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+
+        if (address >= diskCapacity)
+        {
+            Log::Print(
+                "Failed to write data to disk because address '" 
+                + to_string(address) + "' was outside of disk capacity '" + GetCapacityString(diskCapacity) + "'!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+        if (data.size() > diskCapacity - address)
+        {
+            Log::Print(
+                "Failed to write data to disk because data size '" + to_string(data.size()) 
+                + "' exceeded disk capacity '" + GetCapacityString(diskCapacity) + "'!",
+                "I386_DISK",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+
+        memmove(
+            diskData.data() + address,
+            data.data(),
+            data.size());
+    }
+
     void VirtualDisk::Shutdown()
     {
         if (!isInitialized)

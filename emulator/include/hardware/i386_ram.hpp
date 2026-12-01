@@ -5,13 +5,15 @@
 
 #pragma once
 
+#include <span>
+
 #include "macros.hpp"
 
 #include "hardware/i386_cpu.hpp"
 
 namespace i386::Hardware
 {
-    using i386::Hardware::Instruction;
+    using std::span;
 
     //Lowest allowed RAM capacity (256 KiB, lowest reasonable range)
     static constexpr u64 MIN_RAM_CAPACITY = 256ULL * 1024;
@@ -65,10 +67,15 @@ namespace i386::Hardware
         //because data loss is unavoidable!
         static void SetCapacity(u64 newValue);
 
-        //Store an instruction to RAM at the given address
-        static void StoreInstruction(
+        //Get read-only data from a known address in RAM,
+        //returned span becomes invalid when RAM is resized or emulator is shut down
+        static span<const u8> Read(
             u32 address,
-            const Instruction& instruction);
+            u32 size);
+        //Write data to a known address in RAM
+        static void Write(
+            u32 address,
+            span<const u8> data);
 
         static void Shutdown();
     };

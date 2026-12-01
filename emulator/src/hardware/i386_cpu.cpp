@@ -14,7 +14,6 @@ using KalaHeaders::KalaLog::LogType;
 using i386::Core::i386Core;
 
 using std::string;
-using std::to_string;
 using std::format;
 
 static bool isInitialized{};
