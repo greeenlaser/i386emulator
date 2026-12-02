@@ -6,4 +6,4 @@ The [demo project](raylib_demo) uses Raylib and [KalaCLI](https://github.com/kal
 
 This is a `learning project` and is not meant for production use.
 
-Currently the only target platform is x86_64 on Windows 10+ and Linux distros supporting glibc 2.38 (Ubuntu 24.04/Fedora 39/Debian 13 etc).
+Currently the only target architecture is x86_64 and the target platforms are Windows 10+ and Linux distros supporting glibc 2.38 (Ubuntu 24.04/Fedora 39/Debian 13 etc).
