@@ -7,6 +7,7 @@
 #include "log_utils.hpp"
 
 #include "hardware/i386_vga.hpp"
+#include "hardware/i386_cpu.hpp"
 #include "core/i386_core.hpp"
 
 using KalaHeaders::KalaCore::ContainsValue;
@@ -30,8 +31,13 @@ static u8 refreshRate{};
 
 static vector<u8> pixelBuffer{};
 
-static u64 vgaCapacity{};
-static vector<u8> vgaData{};
+static u64 vramCapacity{};
+static vector<u8> vramData{};
+
+static string GetResolutionString(vec2 res)
+{
+    return to_string(scast<u32>(res.x)) + "x" + to_string(scast<u32>(res.y));
+}
 
 static string GetCapacityString(u64 capacity)
 {
@@ -42,7 +48,17 @@ static string GetCapacityString(u64 capacity)
 static void SetPixelBufferColor()
 {
     const size_t pixelCount = scast<size_t>(resolution.x) * scast<size_t>(resolution.y);
-    pixelBuffer.resize(pixelCount * 4);
+
+    try
+    {
+        pixelBuffer.resize(pixelCount * 4);
+    }
+    catch (const std::bad_alloc&)
+    {
+        i386Core::ForceClose(
+            "i386 emulator VGA error",
+            "Failed to allocate pixel buffer!");
+    }
 
     for (size_t i = 0; i < pixelBuffer.size(); i += 4)
     {
@@ -56,106 +72,71 @@ static void SetPixelBufferColor()
 namespace i386::Hardware
 {
     bool VirtualVGA::IsInitialized() { return isInitialized; }
-    void VirtualVGA::Initialize(VGAConfig config)
+    string VirtualVGA::SetConfig(VGAConfig config)
     {
-        if (!i386Core::HasStartedPowerOn())
-        {
-            Log::Print(
-                "Failed to initialize VGA because the emulator was not initialized!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return; 
-        }
-
-        if (isInitialized)
-        {
-            Log::Print(
-                "Failed to initialize VGA because it is already initialized!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return;
-        }
+        if (i386Core::IsPoweredOn()) return "The emulator is enabled!";
 
         if (!ContainsValue(ALLOWED_RESOLUTIONS, config.resolution))
         {
-            Log::Print(
-                "Failed to initialize VGA because provided resolution '" 
-                + to_string(config.resolution.x) + "x" + to_string(config.resolution.y) + "' is not allowed!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return;
+            return 
+                "Provided resolution '" + to_string(config.resolution.x) + "x" 
+                + to_string(config.resolution.y) + "' is not supported!";
         }
         if (!ContainsValue(ALLOWED_REFRESH_RATES, config.refreshRate))
         {
-            Log::Print(
-                "Failed to initialize VGA because provided refresh rate '" 
-                + to_string(config.refreshRate) + "' is not allowed!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return;
+            return "Provided refresh rate '" + to_string(config.refreshRate) + "' is not supported";
         }
-
-        resolution = config.resolution;
-        refreshRate = config.refreshRate;
-
-        SetPixelBufferColor();
 
         if (config.capacity < MIN_VRAM_CAPACITY
             || config.capacity > MAX_VRAM_CAPACITY)
         {
-            Log::Print(
-                "Failed to initialize VGA because its capacity '" 
-                + GetCapacityString(config.capacity) + "' was out of range!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return;
+            return "VGA capacity '" + GetCapacityString(config.capacity) + "' was out of range!";
         }
 
         try
         {
-            vgaData.resize(scast<size_t>(config.capacity));
+            vramData.resize(scast<size_t>(config.capacity));
         }
         catch (const std::bad_alloc&)
         {
-            Log::Print(
-                "Failed to initialize VGA because its capacity '" 
-                + GetCapacityString(config.capacity) + "' couldn't be allocated!",
-                "I386_VGA",
-                LogType::LOG_ERROR,
-                2);
-
-            return;
+            return "VGA capacity '" + GetCapacityString(config.capacity) + "' couldn't be allocated!";
         }
 
-        vgaCapacity = config.capacity;
+        resolution = config.resolution;
+        refreshRate = config.refreshRate;
+        vramCapacity = config.capacity;
+
+        SetPixelBufferColor();
+
+        string configData =
+            "    resolution: " + GetResolutionString(resolution) + "\n"
+            "    refresh rate: " + to_string(refreshRate) + "hz\n"
+            "    VRAM capacity: " + GetCapacityString(vramCapacity);
+
+        Log::Print(
+            "Updated VGA config! Latest data:\n" + configData,
+            "I386_VGA",
+            LogType::LOG_SUCCESS);
+
+        return "";
+    }
+    string VirtualVGA::Initialize()
+    {
+        if (!VirtualCPU::IsInitialized()) return "CPU was not initialized!";
+        if (isInitialized) return "VGA is already initialized!";
+        if (vramCapacity == 0) return "VGA config has not been set!";
 
         isInitialized = true;
 
         Log::Print(
-            "Initialized VGA at '" + GetCapacityString(vgaCapacity) + "' capacity!",
+            "Initialized VGA!",
             "I386_VGA",
             LogType::LOG_SUCCESS);
+
+        return "";
     }
 
-    vec2 VirtualVGA::GetResolution()
-    {
-        if (!isInitialized)
-        {
-            Log::Print(
-                "Failed to get resolution because VGA is not initialized!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return {};
-        }
-
-        return resolution;
-    }
+    vec2 VirtualVGA::GetResolution() { return resolution; }
     void VirtualVGA::SetResolution(vec2 newValue)
     {
         if (!isInitialized)
@@ -183,27 +164,12 @@ namespace i386::Hardware
         SetPixelBufferColor();
 
         Log::Print(
-            "Set VGA resolution to '" 
-            + to_string(resolution.x) + "x" 
-            + to_string(resolution.y) + "'!",
+            "Set VGA resolution to '" + GetResolutionString(resolution) + "'!",
             "I386_VGA",
             LogType::LOG_SUCCESS);
     }
 
-    u8 VirtualVGA::GetRefreshRate() 
-    {
-        if (!isInitialized)
-        {
-            Log::Print(
-                "Failed to get refresh rate because VGA is not initialized!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return 0;
-        }
-
-        return refreshRate;
-    }
+    u8 VirtualVGA::GetRefreshRate() { return refreshRate; }
     void VirtualVGA::SetRefreshRate(u8 newValue)
     {
         if (!isInitialized)
@@ -236,20 +202,7 @@ namespace i386::Hardware
             LogType::LOG_SUCCESS);
     }
 
-    u32 VirtualVGA::GetCapacity()
-    {
-        if (!isInitialized)
-        {
-            Log::Print(
-                "Failed to get VGA capacity because it has not been initialized!",
-                "I386_VGA",
-                LogType::LOG_WARNING);
-
-            return 0;
-        }
-
-        return vgaCapacity;
-    }
+    u32 VirtualVGA::GetCapacity() { return vramCapacity; }
     void VirtualVGA::SetCapacity(u32 newValue)
     {
         if (!isInitialized)
@@ -275,7 +228,7 @@ namespace i386::Hardware
 
         try
         {
-            vgaData.resize(scast<size_t>(newValue));
+            vramData.resize(scast<size_t>(newValue));
         }
         catch (const std::bad_alloc&)
         {
@@ -288,7 +241,7 @@ namespace i386::Hardware
             return;
         }
 
-        if (newValue < vgaCapacity)
+        if (newValue < vramCapacity)
         {
             Log::Print(
                 "New ram capacity is below old ram capacity! Data loss is unavoidable.",
@@ -296,10 +249,10 @@ namespace i386::Hardware
                 LogType::LOG_WARNING);
         }
 
-        vgaCapacity = newValue;
+        vramCapacity = newValue;
 
         Log::Print(
-            "Set VGA capacity to '" + GetCapacityString(vgaCapacity) + "'!",
+            "Set VGA capacity to '" + GetCapacityString(vramCapacity) + "'!",
             "I386_VGA",
             LogType::LOG_SUCCESS);
     }
@@ -328,28 +281,28 @@ namespace i386::Hardware
             return {};
         }
 
-        if (address >= vgaCapacity)
+        if (address >= vramCapacity)
         {
             Log::Print(
                 "Failed to read data from VGA because address '" 
-                + to_string(address) + "' was outside of VGA capacity '" + GetCapacityString(vgaCapacity) + "'!",
+                + to_string(address) + "' was outside of VGA capacity '" + GetCapacityString(vramCapacity) + "'!",
                 "I386_VGA",
                 LogType::LOG_WARNING);
 
             return {};
         }
-        if (size > vgaCapacity - address)
+        if (size > vramCapacity - address)
         {
             Log::Print(
                 "Failed to read data from VGA because data size '" + to_string(size) 
-                + "' exceeded disk capacity '" + GetCapacityString(vgaCapacity) + "'!",
+                + "' exceeded disk capacity '" + GetCapacityString(vramCapacity) + "'!",
                 "I386_VGA",
                 LogType::LOG_WARNING);
 
             return {};
         }
 
-        return span<const u8>(vgaData.data() + address, scast<size_t>(size));
+        return span<const u8>(vramData.data() + address, scast<size_t>(size));
     }
     void VirtualVGA::Write(
         u32 address,
@@ -375,21 +328,21 @@ namespace i386::Hardware
             return;
         }
 
-        if (address >= vgaCapacity)
+        if (address >= vramCapacity)
         {
             Log::Print(
                 "Failed to write data to VGA because address '" 
-                + to_string(address) + "' was outside of VGA capacity '" + GetCapacityString(vgaCapacity) + "'!",
+                + to_string(address) + "' was outside of VGA capacity '" + GetCapacityString(vramCapacity) + "'!",
                 "I386_VGA",
                 LogType::LOG_WARNING);
 
             return;
         }
-        if (data.size() > vgaCapacity - address)
+        if (data.size() > vramCapacity - address)
         {
             Log::Print(
                 "Failed to write data to VGA because data size '" + to_string(data.size()) 
-                + "' exceeded VGA capacity '" + GetCapacityString(vgaCapacity) + "'!",
+                + "' exceeded VGA capacity '" + GetCapacityString(vramCapacity) + "'!",
                 "I386_VGA",
                 LogType::LOG_WARNING);
 
@@ -397,7 +350,7 @@ namespace i386::Hardware
         }
 
         memmove(
-            vgaData.data() + address,
+            vramData.data() + address,
             data.data(),
             data.size());
     }
@@ -451,8 +404,8 @@ namespace i386::Hardware
 
         pixelBuffer = {};
 
-        vector<u8>{}.swap(vgaData);
-        vgaCapacity = 0;
+        vector<u8>{}.swap(vramData);
+        vramCapacity = 0;
 
         isInitialized = false;
 

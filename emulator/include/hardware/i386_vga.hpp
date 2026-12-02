@@ -5,16 +5,23 @@
 
 #pragma once
 
+#include <string>
 #include <array>
 #include <vector>
 #include <span>
 
 #include "math_utils.hpp"
 
+namespace i386::Core
+{
+    class i386Core;
+}
+
 namespace i386::Hardware
 {
     using KalaHeaders::KalaMath::vec2;
 
+    using std::string;
     using std::array;
     using std::vector;
     using std::span;
@@ -71,16 +78,22 @@ namespace i386::Hardware
 
     class LIB_API VirtualVGA
     {
+    friend class i386::Core::i386Core;
     public:
+        KNODISCARD
         static bool IsInitialized();
-        static void Initialize(VGAConfig config = {});
+        KNODISCARD
+        static string SetConfig(VGAConfig config);
 
+        KNODISCARD
         static vec2 GetResolution();
         static void SetResolution(vec2 newValue);
 
+        KNODISCARD
         static u8 GetRefreshRate();
         static void SetRefreshRate(u8 newValue);
 
+        KNODISCARD
         static u32 GetCapacity();
         //Change VRAM capacity at runtime,
         //highly discouraged to set below existing amount
@@ -89,6 +102,7 @@ namespace i386::Hardware
 
         //Get read-only data from a known address in VRAM,
         //returned span becomes invalid when VRAM is resized or emulator is shut down
+        KNODISCARD
         static span<const u8> Read(
             u32 address,
             u32 size);
@@ -98,10 +112,13 @@ namespace i386::Hardware
             span<const u8> data);
 
         //Get the pixel buffer data that should be sent to your desired render frontend
+        KNODISCARD
         static const vector<u8>& GetPixelBuffer();
 
-        static void Shutdown();
     private:
+        KNODISCARD
+        static string Initialize();
         static void SetPixelBuffer(vector<u8>&& pixelBuffer);
+        static void Shutdown();
     };
 }

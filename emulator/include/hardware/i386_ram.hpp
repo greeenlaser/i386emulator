@@ -5,14 +5,21 @@
 
 #pragma once
 
+#include <string>
 #include <span>
 
 #include "macros.hpp"
 
 #include "hardware/i386_cpu.hpp"
 
+namespace i386::Core
+{
+    class i386Core;
+}
+
 namespace i386::Hardware
 {
+    using std::string;
     using std::span;
 
     //Lowest allowed RAM capacity (256 KiB, lowest reasonable range)
@@ -57,10 +64,14 @@ namespace i386::Hardware
 
     class LIB_API VirtualRAM
     {
+    friend class i386::Core::i386Core;
     public:
+        KNODISCARD
         static bool IsInitialized();
-        static void Initialize(RAMConfig config = {});
+        KNODISCARD
+        static string SetConfig(RAMConfig config);
 
+        KNODISCARD
         static u64 GetCapacity();
         //Change RAM capacity at runtime,
         //highly discouraged to set below existing amount
@@ -69,6 +80,7 @@ namespace i386::Hardware
 
         //Get read-only data from a known address in RAM,
         //returned span becomes invalid when RAM is resized or emulator is shut down
+        KNODISCARD
         static span<const u8> Read(
             u32 address,
             u32 size);
@@ -77,6 +89,9 @@ namespace i386::Hardware
             u32 address,
             span<const u8> data);
 
+    private:
+        KNODISCARD
+        static string Initialize();
         static void Shutdown();
     };
 }

@@ -11,6 +11,7 @@
 
 #include "log_utils.hpp"
 
+#include "core/i386_core.hpp"
 #include "hardware/i386_vga.hpp"
 
 #include "core/rldemo_core.hpp"
@@ -18,6 +19,7 @@
 using KalaHeaders::KalaLog::Log;
 using KalaHeaders::KalaLog::LogType;
 
+using i386::Core::i386Core;
 using i386::Hardware::VirtualVGA;
 
 using KalaHeaders::KalaMath::vec2;
@@ -121,6 +123,8 @@ namespace RaylibDemo::Core
                 LogType::LOG_INFO);
 
             RaylibDemoCore::Shutdown();
+            i386Core::PowerOff();
+            
             return;
         }
         if (!VirtualVGA::IsInitialized())

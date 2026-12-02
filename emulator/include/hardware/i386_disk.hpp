@@ -5,19 +5,22 @@
 
 #pragma once
 
-#include <string_view>
+#include <string>
 #include <filesystem>
 #include <span>
 
 #include "macros.hpp"
 
+namespace i386::Core
+{
+    class i386Core;
+}
+
 namespace i386::Hardware
 {
-    using std::string_view;
+    using std::string;
     using std::filesystem::path;
     using std::span;
-
-    static constexpr string_view DISK_FILE_EXTENSION = ".vdisk";
 
     //Lowest allowed disk capacity (1 MiB, lowest reasonable range)
     static constexpr u64 MIN_DISK_CAPACITY = 1024ULL * 1024;
@@ -42,6 +45,8 @@ namespace i386::Hardware
 
     struct LIB_API DiskConfig
     {
+        path diskFilePath{};
+
         //DiskSimulationType simType{};
         //DiskType diskType{};
 
@@ -51,10 +56,20 @@ namespace i386::Hardware
 
     class LIB_API VirtualDisk
     {
+    friend class i386::Core::i386Core;
     public:
         static bool IsInitialized();
-        static void Initialize(DiskConfig config = {});
+        KNODISCARD
+        static string SetConfig(DiskConfig config);
 
+        //Can get disk path at any point at emulator lifetime or when its turned off
+        KNODISCARD
+        static const path& GetDiskFilePath();
+        //Flush disk data from memory to disk path,
+        //can only be called when emulator is on
+        static void Flush();
+
+        KNODISCARD
         static u64 GetCapacity();
         //Change disk capacity at runtime,
         //highly discouraged to set below existing amount
@@ -63,6 +78,7 @@ namespace i386::Hardware
 
         //Get read-only data from a known address from disk,
         //returned span becomes invalid when the disk is resized or the emulator is shut down
+        KNODISCARD
         static span<const u8> Read(
             u64 address,
             u64 size);
@@ -70,7 +86,9 @@ namespace i386::Hardware
         static void Write(
             u64 address,
             span<const u8> data);
-
+    private:
+        KNODISCARD
+        static string Initialize();
         static void Shutdown();
     };
 }

@@ -6,103 +6,56 @@
 #include "log_utils.hpp"
 
 #include "hardware/i386_disk.hpp"
+#include "hardware/i386_cpu.hpp"
 #include "core/i386_core.hpp"
+#include "core/i386_compiler.hpp"
 
 using KalaHeaders::KalaLog::Log;
 using KalaHeaders::KalaLog::LogType;
 
 using i386::Core::i386Core;
+using i386::Core::DISK_FILE_EXTENSION;
 
 using std::string;
 using std::to_string;
 using std::vector;
 using std::format;
-using std::array;
 using std::filesystem::path;
-
-static constexpr array<u16, 1> HDD_SECTOR_SIZES = { 512 };
-static constexpr u16 DEFAULT_HDD_SECTOR_SIZE = 512;
-
-static constexpr array<u16, 4> FLOPPY_SECTOR_SIZES = 
-{ 
-    128,
-    256,
-    512,
-    1024
-};
-static constexpr u16 DEFAULT_FLOPPY_SECTOR_SIZE = 512;
-
-static constexpr array<u16, 4> CD_ROM_SECTOR_SIZES = 
-{ 
-    2048,
-    2324,
-    2336,
-    2352
-};
-static constexpr u16 DEFAULT_CD_ROM_SECTOR_SIZE = 2048;
-
-static constexpr array<u8, 4> DISK_FILE_MAGIC = { 'V', 'D', 'S', 'K' };
-static constexpr u8 DISK_FILE_VERSION = 1;
-
-//Header written at the top of each .vdisk file
-struct LIB_API DiskFileHeader
-{
-    //required magic to verify file type
-    array<u8, 4> magic = DISK_FILE_MAGIC;
-    //supported .vdisk version
-    u8 version = DISK_FILE_VERSION;
-    //0 = HDD, 1 = floppy, 2 = CD-ROM
-    u8 diskType = 0;
-    u16 sectorSize = DEFAULT_HDD_SECTOR_SIZE;
-    u64 payloadSize{};
-};
+using std::filesystem::is_directory;
 
 static bool isInitialized{};
 
 static u64 diskCapacity{};
 static vector<u8> diskData{};
-static path diskPath{};
+static path diskFilePath{};
 
 static string GetCapacityString(u64 capacity)
 {
     return format("{:.2f} MiB", scast<f64>(capacity) / (1024.0 * 1024.0));
 }
 
+static string LoadDisk()
+{
+    //TODO: fill...
+
+    return "";
+}
+
 namespace i386::Hardware
 {
     bool VirtualDisk::IsInitialized() { return isInitialized; }
-    void VirtualDisk::Initialize(DiskConfig config)
+    string VirtualDisk::SetConfig(DiskConfig config)
     {
-        if (!i386Core::HasStartedPowerOn())
-        {
-            Log::Print(
-                "Failed to initialize disk because the emulator was not initialized!",
-                "I386_DISK",
-                LogType::LOG_WARNING);
+        if (i386Core::IsPoweredOn()) return "The emulator is enabled!";
 
-            return; 
-        }
-
-        if (isInitialized)
-        {
-            Log::Print(
-                "Failed to initialize disk because it is already initialized!",
-                "I386_DISK",
-                LogType::LOG_WARNING);
-
-            return;
-        }
+        if (config.diskFilePath.empty()) return "Disk file path was not set!";
+        if (is_directory(config.diskFilePath)) return "Disk file path leads to a directory!";
+        if (config.diskFilePath.extension() != DISK_FILE_EXTENSION) return "Disk file extension is not valid!";
 
         if (config.capacity < MIN_DISK_CAPACITY
             || config.capacity > MAX_DISK_CAPACITY)
         {
-            Log::Print(
-                "Failed to initialize disk because its capacity '" 
-                + GetCapacityString(config.capacity) + "' was out of range!",
-                "I386_DISK",
-                LogType::LOG_WARNING);
-
-            return;
+            return "Disk capacity '" + GetCapacityString(config.capacity) + "' was out of range!";
         }
 
         try
@@ -111,40 +64,64 @@ namespace i386::Hardware
         }
         catch (const std::bad_alloc&)
         {
-            Log::Print(
-                "Failed to initialize disk because its capacity '" 
-                + GetCapacityString(config.capacity) + "' couldn't be allocated!",
-                "I386_DISK",
-                LogType::LOG_ERROR,
-                2);
-
-            return;
+            return "Disk capacity '" + GetCapacityString(config.capacity) + "' couldn't be allocated!";
         }
 
+        diskFilePath = config.diskFilePath;
         diskCapacity = config.capacity;
+
+        string configData = 
+            "    disk file path: " + diskFilePath.string() + "\n" +
+            "    disk capacity: " + GetCapacityString(diskCapacity);
+
+        Log::Print(
+            "Updated disk config! Latest data:\n" + configData,
+            "I386_DISK",
+            LogType::LOG_SUCCESS);
+
+        return "";
+    }
+    string VirtualDisk::Initialize()
+    {
+        if (!VirtualCPU::IsInitialized()) return "CPU was not initialized!";
+        if (isInitialized) return "Disk is already initialized!";
+        if (diskCapacity == 0) return "Disk config has not been set!";
+
+        string err = LoadDisk();
+        if (!err.empty()) return "Failed to load disk! Reason: " + err;
 
         isInitialized = true;
 
         Log::Print(
-            "Initialized disk at '" + GetCapacityString(diskCapacity) + "' capacity!",
+            "Initialized disk!",
             "I386_DISK",
             LogType::LOG_SUCCESS);
+
+        return "";
     }
 
-    u64 VirtualDisk::GetCapacity()
+    const path& VirtualDisk::GetDiskFilePath() { return diskFilePath; }
+    void VirtualDisk::Flush()
     {
         if (!isInitialized)
         {
             Log::Print(
-                "Failed to get disk capacity because it has not been initialized!",
+                "Failed to flush disk because it has not been initialized!",
                 "I386_DISK",
                 LogType::LOG_WARNING);
 
-            return 0;
+            return;
         }
 
-        return diskCapacity;
+        //TODO: flush here...
+
+        Log::Print(
+            "Flushed disk to '" + diskFilePath.string() + "'!",
+            "I386_DISK",
+            LogType::LOG_SUCCESS);
     }
+
+    u64 VirtualDisk::GetCapacity() { return diskCapacity;}
     void VirtualDisk::SetCapacity(u64 newValue)
     {
         if (!isInitialized)
@@ -308,6 +285,8 @@ namespace i386::Hardware
 
             return;
         }
+
+        diskFilePath.clear();
 
         vector<u8>{}.swap(diskData);
         diskCapacity = 0;

@@ -6,6 +6,7 @@
 #include "log_utils.hpp"
 
 #include "hardware/i386_ram.hpp"
+#include "hardware/i386_cpu.hpp"
 #include "core/i386_core.hpp"
 
 using KalaHeaders::KalaLog::Log;
@@ -31,38 +32,13 @@ static string GetCapacityString(u64 capacity)
 namespace i386::Hardware
 {
     bool VirtualRAM::IsInitialized() { return isInitialized; }
-    void VirtualRAM::Initialize(RAMConfig config)
+    string VirtualRAM::SetConfig(RAMConfig config)
     {
-        if (!i386Core::HasStartedPowerOn())
-        {
-            Log::Print(
-                "Failed to initialize RAM because the emulator was not initialized!",
-                "I386_RAM",
-                LogType::LOG_WARNING);
-
-            return; 
-        }
-
-        if (isInitialized)
-        {
-            Log::Print(
-                "Failed to initialize RAM because it is already initialized!",
-                "I386_RAM",
-                LogType::LOG_WARNING);
-
-            return;
-        }
-
+        if (i386Core::IsPoweredOn()) return "The emulator is enabled!";
         if (config.capacity < MIN_RAM_CAPACITY
             || config.capacity > MAX_RAM_CAPACITY)
         {
-            Log::Print(
-                "Failed to initialize RAM because its capacity '" 
-                + GetCapacityString(config.capacity) + "' was out of range!",
-                "I386_RAM",
-                LogType::LOG_WARNING);
-
-            return;
+            return "RAM capacity '" + GetCapacityString(config.capacity) + "' was out of range!";
         }
 
         try
@@ -71,40 +47,37 @@ namespace i386::Hardware
         }
         catch (const std::bad_alloc&)
         {
-            Log::Print(
-                "Failed to initialize RAM because its capacity '" 
-                + GetCapacityString(config.capacity) + "' couldn't be allocated!",
-                "I386_RAM",
-                LogType::LOG_ERROR,
-                2);
-
-            return;
+            return "RAM capacity '" + GetCapacityString(config.capacity) + "' couldn't be allocated!";
         }
 
         ramCapacity = config.capacity;
 
+        string configData = "    RAM capacity: " + GetCapacityString(ramCapacity);
+
+        Log::Print(
+            "Updated RAM config! Latest data:\n" + configData,
+            "I386_RAM",
+            LogType::LOG_SUCCESS);
+
+        return "";
+    }
+    string VirtualRAM::Initialize()
+    {
+        if (!VirtualCPU::IsInitialized()) return "CPU was not initialized!";
+        if (isInitialized) return "RAM is already initialized!";
+        if (ramCapacity == 0) return "RAM config has not been set!";
+
         isInitialized = true;
 
         Log::Print(
-            "Initialized RAM at '" + GetCapacityString(ramCapacity) + "' capacity!",
+            "Initialized RAM!",
             "I386_RAM",
             LogType::LOG_SUCCESS);
+
+        return "";
     }
 
-    u64 VirtualRAM::GetCapacity()
-    {
-        if (!isInitialized)
-        {
-            Log::Print(
-                "Failed to get RAM capacity because it has not been initialized!",
-                "I386_RAM",
-                LogType::LOG_WARNING);
-
-            return 0;
-        }
-
-        return ramCapacity;
-    }
+    u64 VirtualRAM::GetCapacity() { return ramCapacity; }
     void VirtualRAM::SetCapacity(u64 newValue)
     {
         if (!isInitialized)

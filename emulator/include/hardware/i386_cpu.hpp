@@ -5,12 +5,19 @@
 
 #pragma once
 
+#include <string>
 #include <array>
 
 #include "macros.hpp"
 
+namespace i386::Core
+{
+    class i386Core;
+}
+
 namespace i386::Hardware
 {
+    using std::string;
     using std::array;
 
     //Lowest allowed CPU frequency (1 MHz, lowest reasonable range)
@@ -42,16 +49,22 @@ namespace i386::Hardware
 
     class LIB_API VirtualCPU
     {
+    friend class i386::Core::i386Core;
     public:
+        KNODISCARD
         static bool IsInitialized();
-        static void Initialize(u32 cpuFrequency = DEFAULT_CPU_FREQUENCY);
+        KNODISCARD
+        static string SetConfig(u32 cpuFrequency);
 
+        KNODISCARD
         static u32 GetFrequency();
         static void SetFrequency(u32 newValue);
 
         //Call once per frame to process all instructions waiting in virtual ram
         static void Update();
-
+    private:
+        KNODISCARD
+        static string Initialize();
         static void Shutdown();
     };
 }

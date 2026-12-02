@@ -287,7 +287,14 @@ static void Command_Power_Actions(const vector<string>& params)
 
     if (params[0] == "on")
     {
-        i386Core::PowerOn();
+        string err = i386Core::PowerOn();
+        if (!err.empty())
+        {
+            KalaCLICore::AppendToPage("ERROR: Failed to power on emulator! Reason: " + err);
+
+            return;
+        }
+
         RaylibDemoCore::Initialize();
 
         return;

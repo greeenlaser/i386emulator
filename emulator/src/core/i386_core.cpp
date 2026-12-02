@@ -9,10 +9,12 @@
 #include <windows.h>
 #else
 #include <csignal>
+#include <linux/limits.h>
 #endif
 
 #include "core/i386_core.hpp"
 #include "hardware/i386_cpu.hpp"
+#include "hardware/i386_motherboard.hpp"
 #include "hardware/i386_ram.hpp"
 #include "hardware/i386_vga.hpp"
 #include "hardware/i386_disk.hpp"
@@ -22,87 +24,185 @@ using KalaHeaders::KalaLog::LogType;
 using KalaHeaders::KalaLog::TimeFormat;
 using KalaHeaders::KalaLog::DateFormat;
 
+using i386::Hardware::DEFAULT_CPU_FREQUENCY;
 using i386::Hardware::VirtualCPU;
+using i386::Hardware::VirtualMotherboard;
+using i386::Hardware::RAMConfig;
 using i386::Hardware::VirtualRAM;
+using i386::Hardware::VGAConfig;
 using i386::Hardware::VirtualVGA;
+using i386::Hardware::DEFAULT_DISK_CAPACITY;
 using i386::Hardware::VirtualDisk;
 
 using std::string;
 using std::to_string;
+using std::filesystem::path;
 
 static bool isPoweredOn{};
 static bool hasStartedPowerOn{};
+
+static path exePath{};
 
 namespace i386::Core
 {
     bool i386Core::IsPoweredOn() { return isPoweredOn; }
     bool i386Core::HasStartedPowerOn() { return hasStartedPowerOn; }
 
-    void i386Core::PowerOn()
+    const path& i386Core::GetExePath()
+    {
+		if (!exePath.empty()) return exePath;
+
+#if defined(KWIN_ANY)
+		wchar_t buffer[MAX_PATH]{};
+		DWORD length = GetModuleFileNameW(
+			nullptr,
+			buffer,
+			MAX_PATH);
+
+		if (length > 0
+			&& length < MAX_PATH)
+		{	
+			exePath = path(buffer);
+		}
+		else
+		{
+			ForceClose(
+				"KalaWindow core error",
+				"Failed to get path to executable!");
+		}
+#else
+		char buffer[PATH_MAX]{};
+		ssize_t length = readlink(
+			"/proc/self/exe",
+			buffer,
+			sizeof(buffer) - 1);
+
+		if (length > 0)
+		{
+			buffer[length] = '\0';
+			exePath = path(buffer);
+		}
+		else
+		{
+			ForceClose(
+				"KalaWindow core error",
+				"Failed to get path to executable!");
+		}
+#endif
+		return exePath;
+    }
+
+    string i386Core::PowerOn()
     {
         if (isPoweredOn
             || hasStartedPowerOn)
         {
-            Log::Print(
-                "Failed to power on emulator because it is already powered on!",
-                "I386_CORE",
-                LogType::LOG_WARNING);
-
-            return;
+            return "Emulator is already enabled!";
         }
 
         hasStartedPowerOn = true;
 
-        VirtualCPU::Initialize();
-        if (!VirtualCPU::IsInitialized())
-        {
-            Log::Print(
-                "Failed to power on emulator because CPU couldn't be initialized!",
-                "I386_CORE",
-                LogType::LOG_ERROR,
-                2);
+        const path exeParentPath = GetExePath().parent_path();
 
+        string err = VirtualMotherboard::SetConfig(
+            {
+                .overwriteOnLoad = false,
+                .biosFilePath = exeParentPath / "i386_emulator_bios.vbios"
+            });
+        if (!err.empty())
+        {
             hasStartedPowerOn = false;
-            return;
+            return "Motherboard config couldn't be set! Reason: " + err;
+        }
+        err = VirtualMotherboard::Initialize();
+        if (!err.empty())
+        {
+            hasStartedPowerOn = false;
+            return "Motherboard couldn't be initialized! Reason: " + err;
         }
 
-        VirtualRAM::Initialize();
-        if (!VirtualRAM::IsInitialized())
+        err = VirtualCPU::SetConfig(DEFAULT_CPU_FREQUENCY);
+        if (!err.empty())
         {
-            Log::Print(
-                "Failed to power on emulator because RAM couldn't be initialized!",
-                "I386_CORE",
-                LogType::LOG_ERROR,
-                2);
-
+            VirtualMotherboard::Shutdown();
             hasStartedPowerOn = false;
-            return;
+            
+            return "CPU config couldn't be set! Reason: " + err;
+        }
+        err = VirtualCPU::Initialize();
+        if (!err.empty())
+        {
+            VirtualMotherboard::Shutdown();
+            hasStartedPowerOn = false;
+
+            return "CPU couldn't be initialized! Reason: " + err;
         }
 
-        VirtualVGA::Initialize();
-        if (!VirtualVGA::IsInitialized())
+        err = VirtualRAM::SetConfig(RAMConfig{});
+        if (!err.empty())
         {
-            Log::Print(
-                "Failed to power on emulator because VGA couldn't be initialized!",
-                "I386_CORE",
-                LogType::LOG_ERROR,
-                2);
-
+            VirtualCPU::Shutdown();
+            VirtualMotherboard::Shutdown();
             hasStartedPowerOn = false;
-            return;
+
+            return "RAM config couldn't be set! Reason: " + err;
+        }
+        err = VirtualRAM::Initialize();
+        if (!err.empty())
+        {
+            VirtualCPU::Shutdown();
+            VirtualMotherboard::Shutdown();
+            hasStartedPowerOn = false;
+
+            return "RAM couldn't be initialized! Reason: " + err;
         }
 
-        VirtualDisk::Initialize();
-        if (!VirtualDisk::IsInitialized())
+        err = VirtualVGA::SetConfig(VGAConfig{});
+        if (!err.empty())
         {
-            Log::Print(
-                "Failed to power on emulator because disk couldn't be initialized!",
-                "I386_CORE",
-                LogType::LOG_ERROR,
-                2);
-
+            VirtualRAM::Shutdown();
+            VirtualCPU::Shutdown();
+            VirtualMotherboard::Shutdown();
             hasStartedPowerOn = false;
-            return;
+
+            return "VGA config couldn't be set! Reason: " + err;
+        }
+        err = VirtualVGA::Initialize();
+        if (!err.empty())
+        {
+            VirtualRAM::Shutdown();
+            VirtualCPU::Shutdown();
+            VirtualMotherboard::Shutdown();
+            hasStartedPowerOn = false;
+
+            return "VGA couldn't be initialized! Reason: " + err;
+        }
+
+        err = VirtualDisk::SetConfig(
+            {
+                .diskFilePath = exeParentPath / "i386_emulator_disk.vdisk",
+                .capacity = DEFAULT_DISK_CAPACITY
+            });
+        if (!err.empty())
+        {
+            VirtualVGA::Shutdown();
+            VirtualRAM::Shutdown();
+            VirtualCPU::Shutdown();
+            VirtualMotherboard::Shutdown();
+            hasStartedPowerOn = false;
+
+            return "Disk config couldn't be set! Reason: " + err;
+        }
+        err = VirtualDisk::Initialize();
+        if (!err.empty())
+        {
+            VirtualVGA::Shutdown();
+            VirtualRAM::Shutdown();
+            VirtualCPU::Shutdown();
+            VirtualMotherboard::Shutdown();
+            hasStartedPowerOn = false;
+
+            return "Disk couldn't be initialized! Reason: " + err;
         }
 
         isPoweredOn = true;
@@ -111,6 +211,8 @@ namespace i386::Core
             "Powered on emulator!",
             "I386_CORE",
             LogType::LOG_SUCCESS);
+
+        return "";
     }
     void i386Core::PowerOff()
     {
@@ -124,10 +226,11 @@ namespace i386::Core
             return;
         }
 
-        if (VirtualDisk::IsInitialized()) VirtualDisk::Shutdown();
-        if (VirtualVGA::IsInitialized()) VirtualVGA::Shutdown();
-        if (VirtualRAM::IsInitialized()) VirtualRAM::Shutdown();
-        if (VirtualCPU::IsInitialized()) VirtualCPU::Shutdown();
+        VirtualDisk::Shutdown();
+        VirtualVGA::Shutdown();
+        VirtualRAM::Shutdown();
+        VirtualCPU::Shutdown();
+        VirtualMotherboard::Shutdown();
 
         hasStartedPowerOn = false;
         isPoweredOn = false;
