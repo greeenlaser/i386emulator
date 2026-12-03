@@ -9,14 +9,27 @@
 #include "log_utils.hpp"
 
 #include "hardware/i386_motherboard.hpp"
+#include "hardware/i386_ram.hpp"
+#include "hardware/i386_vga.hpp"
 #include "core/i386_core.hpp"
 #include "core/i386_compiler.hpp"
+#include "core/i386_memory_range.hpp"
 
 using KalaHeaders::KalaLog::Log;
 using KalaHeaders::KalaLog::LogType;
 
 using i386::Core::i386Core;
 using i386::Core::BIOS_FILE_EXTENSION;
+using i386::Core::MemoryRange::CONVENTIONAL_RAM_START;
+using i386::Core::MemoryRange::CONVENTIONAL_RAM_END;
+using i386::Core::MemoryRange::VGA_MEMORY_START;
+using i386::Core::MemoryRange::VGA_MEMORY_END;
+using i386::Core::MemoryRange::LOW_ROM_START;
+using i386::Core::MemoryRange::LOW_ROM_END;
+using i386::Core::MemoryRange::EXTENDED_RAM_START;
+using i386::Core::MemoryRange::EXTENDED_RAM_END;
+using i386::Core::MemoryRange::HIGH_ROM_START;
+using i386::Core::MemoryRange::HIGH_ROM_END;
 
 using std::string;
 using std::to_string;
@@ -108,27 +121,209 @@ namespace i386::Hardware
         u32 address,
         u32 size)
     {
+        if (!hasBIOSInROM)
+        {
+            Log::Print(
+                "Failed to read data from ROM because it has not been initialized!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
 
+            return {};
+        }
+
+        if (size == 0)
+        {
+            Log::Print(
+                "Failed to read data from ROM because size was empty!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        if (address >= ROM_CAPACITY)
+        {
+            Log::Print(
+                "Failed to read data from ROM because address '" 
+                + to_string(address) + "' was outside of ROM capacity '" + GetCapacityString(ROM_CAPACITY) + "'!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+        if (size > ROM_CAPACITY - address)
+        {
+            Log::Print(
+                "Failed to read data from ROM because data size '" + to_string(size) 
+                + "' exceeded ROM capacity '" + GetCapacityString(ROM_CAPACITY) + "'!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        return span<const u8>(romData.data() + address, scast<size_t>(size));
     }
 
     span<const u8> VirtualMotherboard::ReadMemory(
         u32 address,
         u32 size)
     {
-        
+        if (!isInitialized)
+        {
+            Log::Print(
+                "Failed to read data from memory because the motherboard has not been initialized!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        if (size == 0)
+        {
+            Log::Print(
+                "Failed to read data from memory because size was empty!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
+
+            return {};
+        }
+
+        const u64 endAddress = scast<u64>(address) + size - 1;
+
+        //conventional RAM
+        if (address >= CONVENTIONAL_RAM_START
+            && endAddress <= CONVENTIONAL_RAM_END)
+        {
+            return VirtualRAM::Read(address, size);
+        }
+
+        //VGA
+        if (address >= VGA_MEMORY_START
+            && endAddress <= VGA_MEMORY_END)
+        {
+            return VirtualVGA::Read(address - VGA_MEMORY_START, size);
+        }
+
+        //low BIOS ROM
+        if (address >= LOW_ROM_START
+            && endAddress <= LOW_ROM_END)
+        {
+            return ReadROM(address - LOW_ROM_START, size);
+        }
+
+        //extended RAM
+        if (address >= EXTENDED_RAM_START
+            && endAddress <= EXTENDED_RAM_END)
+        {
+            return VirtualRAM::Read(address, size);
+        }
+
+        //high BIOS ROM
+        if (address >= HIGH_ROM_START
+            && endAddress <= HIGH_ROM_END)
+        {
+            return ReadROM(address - HIGH_ROM_START, size);
+        }
+
+        Log::Print(
+            "Failed to read from memory bus because "
+            "requested memory address '" + to_string(address) 
+            + "' with size '" + to_string(size) + "' was invalid!",
+            "I386_MOTHERBOARD",
+            LogType::LOG_WARNING);
+
+        return {};
     }
     void VirtualMotherboard::WriteMemory(
         u32 address,
         span<const u8> data)
     {
+        if (!isInitialized)
+        {
+            Log::Print(
+                "Failed to write data to memory because the motherboard has not been initialized!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
 
+            return;
+        }
+
+        if (data.empty())
+        {
+            Log::Print(
+                "Failed to write data to memory because data was empty!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+
+        const u64 endAddress = scast<u64>(address) + data.size() - 1;
+
+        //conventional RAM
+        if (address >= CONVENTIONAL_RAM_START
+            && endAddress <= CONVENTIONAL_RAM_END)
+        {
+            VirtualRAM::Write(address, data);
+            return;
+        }
+
+        //VGA
+        if (address >= VGA_MEMORY_START
+            && endAddress <= VGA_MEMORY_END)
+        {
+            VirtualVGA::Write(address - VGA_MEMORY_START, data);
+            return;
+        }
+
+        //extended RAM
+        if (address >= EXTENDED_RAM_START
+            && endAddress <= EXTENDED_RAM_END)
+        {
+            VirtualRAM::Write(address, data);
+            return;
+        }
+
+        //low and high BIOS ROM
+        if ((address >= LOW_ROM_START
+            && endAddress <= LOW_ROM_END)
+            || (address >= HIGH_ROM_START
+            && endAddress <= HIGH_ROM_END))
+        {
+            Log::Print(
+                "Failed to write to memory because ROM is read-only!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
+
+            return;
+        }
+
+        Log::Print(
+            "Failed to write to memory bus because "
+            "requested memory address '" + to_string(address) 
+            + "' with size '" + to_string(data.size()) + "' was invalid!",
+            "I386_MOTHERBOARD",
+            LogType::LOG_WARNING);
+
+        return;
     }
 
     u32 VirtualMotherboard::ReadIO(
         u16 port,
         u8 size)
     {
+        if (size != 1
+            && size != 2
+            && size != 4)
+        {
+            Log::Print(
+                "Failed to read from IO bus because size was not 1, 2 or 4!",
+                "I386_MOTHERBOARD",
+                LogType::LOG_WARNING);
 
+            return 0;
+        }
     }
     void VirtualMotherboard::WriteIO(
         u16 port,

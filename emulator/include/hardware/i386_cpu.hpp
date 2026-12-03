@@ -28,16 +28,6 @@ namespace i386::Hardware
     //Default CPU frequency (33 MHz, historically accurate)
     static constexpr u32 DEFAULT_CPU_FREQUENCY = 33'000'000;
 
-    //Lowest accessible address by the CPU
-    static constexpr u32 MIN_PHYSICAL_ADDRESS = 0x00000000;
-    //Highest accessible address by the CPU
-    static constexpr u32 MAX_PHYSICAL_ADDRESS = 0xFFFFFFFF;
-
-    //Total physical address space accessible by the CPU, in bytes
-    static constexpr u64 PHYSICAL_ADDRESS_SPACE_SIZE = 
-        scast<u64>(MAX_PHYSICAL_ADDRESS) 
-        - MIN_PHYSICAL_ADDRESS + 1;
-
     //Highest possible CPU instruction size
     static constexpr u8 MAX_INSTRUCTION_LENGTH = 15;
 

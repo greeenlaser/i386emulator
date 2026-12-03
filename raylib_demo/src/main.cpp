@@ -11,6 +11,7 @@
 #include "kc_core.hpp"
 
 #include "core/i386_core.hpp"
+#include "hardware/i386_motherboard.hpp"
 #include "hardware/i386_ram.hpp"
 #include "hardware/i386_vga.hpp"
 #include "hardware/i386_disk.hpp"
@@ -25,6 +26,7 @@ using KalaCLI::KalaCLICore;
 using KalaCLI::COMMAND_PREFIX;
 
 using i386::Core::i386Core;
+using i386::Hardware::VirtualMotherboard;
 using i386::Hardware::VirtualRAM;
 using i386::Hardware::VirtualVGA;
 using i386::Hardware::VirtualDisk;
@@ -46,10 +48,40 @@ static constexpr u16 MAX_HEX_SIZE = 512;
 
 enum class ReadWriteTarget
 {
-    RAM,
-    VGA,
-    DISK
+    MEMORY, //memory bus
+    ROM,    //rom storage for bios
+    RAM,    //virtual ram
+    VGA,    //virtual vram
+    DISK    //virtual disk
 };
+
+static string GetTargetName(ReadWriteTarget rwt)
+{
+    switch (rwt)
+    {
+    default:
+    case ReadWriteTarget::MEMORY:
+    {
+        return "memory bus";
+    }
+    case ReadWriteTarget::ROM:
+    {
+        return "ROM";
+    }
+    case ReadWriteTarget::RAM:
+    {
+        return "RAM";
+    }
+    case ReadWriteTarget::VGA:
+    {
+        return "VGA";
+    }
+    case ReadWriteTarget::DISK:
+    {
+        return "disk";
+    }
+    }
+}
 
 static string VerifyWritableReadableCommand(const vector<string>& params)
 {
@@ -69,7 +101,9 @@ static string VerifyRead(
     const vector<string>& params,
     ReadWriteTarget target)
 {
-    auto read_target = [](
+    string targetStr = GetTargetName(target);
+
+    auto read_target = [&targetStr](
         const ReadWriteTarget target,
         const u64 address,
         const u64 size) -> span<const u8>
@@ -77,6 +111,18 @@ static string VerifyRead(
             switch (target)
             {
             default:
+            case ReadWriteTarget::MEMORY:
+            {
+                return VirtualMotherboard::ReadMemory(
+                    scast<u32>(address),
+                    scast<u32>(size));
+            }
+            case ReadWriteTarget::ROM:
+            {
+                return VirtualMotherboard::ReadROM(
+                    scast<u32>(address),
+                    scast<u32>(size));
+            }
             case ReadWriteTarget::RAM:
             {
                 return VirtualRAM::Read(
@@ -85,6 +131,8 @@ static string VerifyRead(
             }
             case ReadWriteTarget::VGA:
             {
+                targetStr = "VGA";
+
                 return VirtualVGA::Read(
                     scast<u32>(address),
                     scast<u32>(size));
@@ -109,7 +157,7 @@ static string VerifyRead(
         : StringToInt(params[1], address64);
     if (!err.empty())
     {
-        return "ERROR: Failed to read from target because second parameter (address) was invalid! Reason: " + err;
+        return "ERROR: Failed to read from " + targetStr + " because address was invalid! Reason: " + err;
     }
 
     u32 size32{};
@@ -119,13 +167,13 @@ static string VerifyRead(
         : StringToInt(params[2], size64);
     if (!err.empty())
     {
-        return "ERROR: Failed to read from target because third parameter (size) was invalid! Reason: " + err;
+        return "ERROR: Failed to read from " + targetStr + " because size was invalid! Reason: " + err;
     }
 
     if (size32 > MAX_HEX_SIZE
         || size64 > MAX_HEX_SIZE)
     {
-        return "ERROR: Failed to read from target because third parameter (size) was too big!";
+        return "ERROR: Failed to read from " + targetStr + " because size was too big!";
     }
 
     span<const u8> result = read_target(
@@ -135,7 +183,7 @@ static string VerifyRead(
 
     if (result.empty())
     {
-        return "ERROR: Failed to read from target because read operation failed!";
+        return "ERROR: Failed to read from " + targetStr + " because read operation failed!";
     }
 
     string resultStr{};
@@ -149,7 +197,7 @@ static string VerifyRead(
     }
 
     KalaCLICore::AppendToPage(
-        "Read result from target - "
+        "Read result from " + targetStr + " - "
         "address: " + params[1] 
         + ", size: " + params[2] 
         + ", result: " + resultStr);
@@ -160,6 +208,8 @@ static string VerifyWrite(
     const vector<string>& params,
     ReadWriteTarget target)
 {
+    string targetStr = GetTargetName(target);
+
     auto is_valid_hex = [](const string& value) -> bool
         {
             if (value.empty()
@@ -226,15 +276,13 @@ static string VerifyWrite(
         : StringToInt(params[1], address64);
     if (!err.empty())
     {
-        return 
-            "ERROR: Failed to write to target because "
-            "second parameter (address) was invalid! Reason: " + err;
+        return "ERROR: Failed to write to " + targetStr + " because address was invalid! Reason: " + err;
     }
 
     if (!is_valid_hex(params[2]))
     {
         return
-            "ERROR: Failed to write to target because third parameter (data) "
+            "ERROR: Failed to write to " + targetStr + " because data "
             "is not a hexadecimal string or its size is invalid!";
     }
 
@@ -251,7 +299,7 @@ static string VerifyWrite(
             byte);
         if (!err.empty())
         {
-            return "ERROR: Failed to write to target! Reason: " + err;
+            return "ERROR: Failed to write to " + targetStr + "! Reason: " + err;
         }
 
         data.push_back(scast<u8>(byte));
@@ -308,6 +356,154 @@ static void Command_Power_Actions(const vector<string>& params)
     }
 
     KalaCLICore::AppendToPage("ERROR: Unknown target action, only 'on' and 'off' are currently supported.");
+}
+
+static void Command_ROM_Actions(const vector<string>& params)
+{
+    string err = VerifyWritableReadableCommand(params);
+    if (!err.empty())
+    {
+        KalaCLICore::AppendToPage(err);
+        return;
+    }
+
+    if (params[0] == "read")
+    {
+        err = VerifyRead(params, ReadWriteTarget::ROM);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
+
+        return;
+    }
+
+    KalaCLICore::AppendToPage("ERROR: Unknown target action, only 'read' is currently supported.");
+}
+static void Command_MemoryBus_Actions(const vector<string>& params)
+{
+    string err = VerifyWritableReadableCommand(params);
+    if (!err.empty())
+    {
+        KalaCLICore::AppendToPage(err);
+        return;
+    }
+
+    if (params[0] == "read")
+    {
+        err = VerifyRead(params, ReadWriteTarget::MEMORY);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
+
+        return;
+    }
+    else if (params[0] == "write")
+    {
+        err = VerifyWrite(params, ReadWriteTarget::MEMORY);
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
+
+        return;
+    }
+
+    KalaCLICore::AppendToPage("ERROR: Unknown target action, only 'read' and 'write' are currently supported.");
+}
+static void Command_IOBus_Actions(const vector<string>& params)
+{
+    auto verify_io_read = [&params]() -> string
+        {
+            if (params.size() < 3)
+            {
+                return "ERROR: Too few arguments! This command requires a target action, port and size.";
+            }
+            if (params.size() > 3)
+            {
+                return "ERROR: Too many arguments! This command can only have a target action, port and size.";
+            }
+
+            u16 port{};
+            u8 size{};
+
+            string err = StringToInt(params[1], port);
+            if (!err.empty())
+            {
+                return "ERROR: Failed to read from IO bus because port was invalid! Reason: " + err;
+            }
+
+            err = StringToInt(params[2], size);
+            if (!err.empty())
+            {
+                return "ERROR: Failed to read from IO bus because size was invalid! Reason: " + err;
+            }
+
+            u32 result = VirtualMotherboard::ReadIO(
+                port,
+                size);
+
+            string resultStr{};
+            DecToHex(result, resultStr, true);
+
+            KalaCLICore::AppendToPage(
+                "Read result from IO bus - "
+                "port: " + params[1] 
+                + ", size: " + params[2] 
+                + ", result: " + resultStr);
+
+            return "";
+        };
+
+    auto verify_io_write = [&params]() -> string
+        {
+            if (params.size() < 4)
+            {
+                return "ERROR: Too few arguments! This command requires a target action, port, value and size.";
+            }
+            if (params.size() > 4)
+            {
+                return "ERROR: Too many arguments! This command can only have a target action, port, value and size.";
+            }
+
+            u16 port{};
+            u32 value{};
+            u8 size{};
+
+            string err = StringToInt(params[1], port);
+            if (!err.empty())
+            {
+                return "ERROR: Failed to write to IO bus because port was invalid! Reason: " + err;
+            }
+
+            err = StringToInt(params[2], value);
+            if (!err.empty())
+            {
+                return "ERROR: Failed to write to IO bus because value was invalid! Reason: " + err;
+            }
+
+            err = StringToInt(params[3], size);
+            if (!err.empty())
+            {
+                return "ERROR: Failed to write to IO bus because size was invalid! Reason: " + err;
+            }
+
+            VirtualMotherboard::WriteIO(
+                port,
+                value,
+                size);
+
+            return "";
+        };
+
+    if (params[0] == "read")
+    {
+        string err = verify_io_read();
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
+
+        return;
+    }
+    else if (params[0] == "write")
+    {
+        string err = verify_io_write();
+        if (!err.empty()) KalaCLICore::AppendToPage(err);
+
+        return;
+    }
+
+    KalaCLICore::AppendToPage("ERROR: Unknown target action, only 'read' and 'write' are currently supported.");
 }
 
 static void Command_RAM_Actions(const vector<string>& params)
@@ -408,7 +604,7 @@ int main(int argc, char* argv[])
 
     KalaCLICore::AddCommand(
         {
-            .allowInHeadlessMode = true,
+            .allowInHeadlessMode = false,
             .primaryParam = "power",
             .description =
                 "Turn on the emulator with 'on', turn off the emulator with 'off'.",
@@ -417,7 +613,31 @@ int main(int argc, char* argv[])
 
     KalaCLICore::AddCommand(
         {
-            .allowInHeadlessMode = true,
+            .allowInHeadlessMode = false,
+            .primaryParam = "rom",
+            .description =
+                "Read (address and size) ROM data, ROM does not allow writing.",
+            .targetFunction = [](const vector<string>& params) { Command_ROM_Actions(params); }
+        });
+    KalaCLICore::AddCommand(
+        {
+            .allowInHeadlessMode = false,
+            .primaryParam = "membus",
+            .description =
+                "Read (address and size) and write (address and hex data) memory bus data.",
+            .targetFunction = [](const vector<string>& params) { Command_MemoryBus_Actions(params); }
+        });
+    KalaCLICore::AddCommand(
+        {
+            .allowInHeadlessMode = false,
+            .primaryParam = "iobus",
+            .description =
+                "Read (port and size) and write (port, value and size) IO bus data.",
+            .targetFunction = [](const vector<string>& params) { Command_IOBus_Actions(params); }
+        });
+    KalaCLICore::AddCommand(
+        {
+            .allowInHeadlessMode = false,
             .primaryParam = "ram",
             .description =
                 "Read (address and size) and write (address and hex data) RAM data.",
@@ -425,7 +645,7 @@ int main(int argc, char* argv[])
         });
     KalaCLICore::AddCommand(
         {
-            .allowInHeadlessMode = true,
+            .allowInHeadlessMode = false,
             .primaryParam = "vga",
             .description =
                 "Read (address and size) and write (address and hex data) VGA data.",
@@ -433,7 +653,7 @@ int main(int argc, char* argv[])
         });
     KalaCLICore::AddCommand(
         {
-            .allowInHeadlessMode = true,
+            .allowInHeadlessMode = false,
             .primaryParam = "disk",
             .description =
                 "Read (address and size) and write (address and hex data) disk data.",

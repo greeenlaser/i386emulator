@@ -10,7 +10,7 @@
 
 #include "macros.hpp"
 
-#include "hardware/i386_cpu.hpp"
+#include "core/i386_memory_range.hpp"
 
 namespace i386::Core
 {
@@ -19,6 +19,8 @@ namespace i386::Core
 
 namespace i386::Hardware
 {
+    using i386::Core::MemoryRange::PHYSICAL_ADDRESS_SPACE_SIZE;
+
     using std::string;
     using std::span;
 

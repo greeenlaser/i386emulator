@@ -1,0 +1,30 @@
+#!/bin/sh
+
+cd "$(dirname "$0")" || exit 1
+
+if [ -f "build/linux/i386_kernel_test.iso" ]; then
+    ISO_PATH="build/linux/i386_kernel_test.iso"
+elif [ -f "build/windows/i386_kernel_test.iso" ]; then
+    ISO_PATH="build/windows/i386_kernel_test.iso"
+else
+    echo "ERROR: Could not find bootable kernel ISO! Did you forget to build?"
+    echo "Press Enter to exit..."
+    read -r _
+    exit 1
+fi
+
+echo "Running i386_kernel_test.iso in DEBUG mode."
+
+exec qemu-system-i386 \
+    -m 16M \
+    -vga std \
+    -display gtk \
+    -cdrom "$ISO_PATH" \
+    -boot d \
+    -accel tcg \
+    -nic none \
+    -monitor stdio \
+    -no-reboot \
+    -no-shutdown \
+    -d int,cpu_reset,guest_errors \
+    -D qemu_debug.log

@@ -1,0 +1,25 @@
+[references]
+dir_src="src"
+dir_include="include"
+dir_build="build"
+name_bin="i386_kernel_test"
+
+[windows]
+boot="${dir_src}/boot.asm"
+asm=[ "${dir_src}/entry.asm" ]
+c=[]
+cpp=[ "${dir_src}/kernel.cpp" ]
+headers=[ "${dir_include}" ]
+linker="${dir_src}/linker.ld"
+outputdir="${dir_build}/windows"
+outputname="${name_bin}.iso"
+
+[linux]
+boot="${dir_src}/boot.asm"
+asm=[ "${dir_src}/entry.asm" ]
+c=[]
+cpp=[ "${dir_src}/kernel.cpp" ]
+headers=[ "${dir_include}" ]
+linker="${dir_src}/linker.ld"
+outputdir="${dir_build}/linux"
+outputname="${name_bin}.iso"

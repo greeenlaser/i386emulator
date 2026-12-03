@@ -295,7 +295,7 @@ namespace i386::Hardware
         {
             Log::Print(
                 "Failed to read data from VGA because data size '" + to_string(size) 
-                + "' exceeded disk capacity '" + GetCapacityString(vramCapacity) + "'!",
+                + "' exceeded VGA capacity '" + GetCapacityString(vramCapacity) + "'!",
                 "I386_VGA",
                 LogType::LOG_WARNING);
 

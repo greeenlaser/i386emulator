@@ -170,7 +170,7 @@ namespace i386::Hardware
         {
             Log::Print(
                 "Failed to read data from RAM because data size '" + to_string(size) 
-                + "' exceeded disk capacity '" + GetCapacityString(ramCapacity) + "'!",
+                + "' exceeded RAM capacity '" + GetCapacityString(ramCapacity) + "'!",
                 "I386_RAM",
                 LogType::LOG_WARNING);
 
