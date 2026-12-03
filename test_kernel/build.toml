@@ -8,7 +8,23 @@ name_bin="i386_kernel_test"
 boot="${dir_src}/boot.asm"
 asm=[ "${dir_src}/entry.asm" ]
 c=[]
-cpp=[ "${dir_src}/kernel.cpp" ]
+cpp=[
+    "${dir_src}/core/kernel.cpp",
+    "${dir_src}/hardware/hw_keyboard.cpp",
+    "${dir_src}/hardware/hw_mouse.cpp",
+    "${dir_src}/hardware/hw_ram.cpp",
+    "${dir_src}/hardware/hw_vga.cpp",
+    "${dir_src}/tests/test_graphics.cpp",
+    "${dir_src}/tests/test_hardware.cpp",
+    "${dir_src}/tests/test_memory.cpp",
+    "${dir_src}/menu/menu_main.cpp",
+    "${dir_src}/menu/menu_hwtest.cpp",
+    "${dir_src}/menu/menu_memtest.cpp",
+    "${dir_src}/menu/menu_gfxtest.cpp",
+    "${dir_src}/graphics/gfx_draw.cpp",
+    "${dir_src}/graphics/gfx_text.cpp",
+    "${dir_src}/graphics/gfx_shape.cpp",
+]
 headers=[ "${dir_include}" ]
 linker="${dir_src}/linker.ld"
 outputdir="${dir_build}/windows"
@@ -18,7 +34,23 @@ outputname="${name_bin}.iso"
 boot="${dir_src}/boot.asm"
 asm=[ "${dir_src}/entry.asm" ]
 c=[]
-cpp=[ "${dir_src}/kernel.cpp" ]
+cpp=[
+    "${dir_src}/core/kernel.cpp",
+    "${dir_src}/hardware/hw_keyboard.cpp",
+    "${dir_src}/hardware/hw_mouse.cpp",
+    "${dir_src}/hardware/hw_ram.cpp",
+    "${dir_src}/hardware/hw_vga.cpp",
+    "${dir_src}/tests/test_graphics.cpp",
+    "${dir_src}/tests/test_hardware.cpp",
+    "${dir_src}/tests/test_memory.cpp",
+    "${dir_src}/menu/menu_main.cpp",
+    "${dir_src}/menu/menu_hwtest.cpp",
+    "${dir_src}/menu/menu_memtest.cpp",
+    "${dir_src}/menu/menu_gfxtest.cpp",
+    "${dir_src}/graphics/gfx_draw.cpp",
+    "${dir_src}/graphics/gfx_text.cpp",
+    "${dir_src}/graphics/gfx_shape.cpp",
+]
 headers=[ "${dir_include}" ]
 linker="${dir_src}/linker.ld"
 outputdir="${dir_build}/linux"

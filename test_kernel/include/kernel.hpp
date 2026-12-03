@@ -5,4 +5,19 @@
 
 #pragma once
 
-extern "C" void KernelMain();
+#include "macros.hpp"
+
+namespace Kernel::Core
+{
+    //
+    // PHYSICAL MEMORY ADDRESSES
+    //
+
+    //VGA text mode framebuffer
+    static constexpr u32 VGA_TEXT_ADDRESS = 0x000B8000;
+
+    //VGA graphics mode framebuffer
+    static constexpr u32 VGA_GRAPHICS_ADDRESS = 0x000A0000;
+
+    extern "C" void KernelMain();
+}

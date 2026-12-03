@@ -6,6 +6,8 @@ import tomllib
 import logging
 import re
 import tempfile
+import json
+import shlex
 from pathlib import Path
 from dataclasses import dataclass
 from typing import List
@@ -139,6 +141,36 @@ def action_verify() -> ProjectInfo:
 def target_path(value: str) -> Path:
     return (SCRIPT_DIR / value).resolve()
 
+def relative_path(value: Path) -> str:
+    # Use project-relative paths where possible, like KalaMake.
+    if value.is_relative_to(SCRIPT_DIR):
+        return value.relative_to(SCRIPT_DIR).as_posix()
+
+    return value.as_posix()
+
+def command_string(args: List[str]) -> str:
+    if PLATFORM == "windows":
+        return subprocess.list2cmdline(args)
+
+    return shlex.join(args)
+
+def generate_compile_commands(commands: List[dict]):
+    comp_comm = SCRIPT_DIR / "compile_commands.json"
+
+    print("----------------------------------------", flush=True)
+    print("[ GENERATING COMPILE COMMANDS ]", flush=True)
+
+    logging.info(f"Starting to create compile commands file at '{comp_comm}'.")
+
+    try:
+        with open(comp_comm, "w", encoding="utf-8") as f:
+            json.dump(commands, f, indent=4)
+            f.write("\n")
+    except OSError as e:
+        fail(f"Failed to create compile_commands.json! Reason: {e}")
+
+    logging.info("Finished generating compile_commands.json!")
+
 def action_build(info: ProjectInfo):
     print("----------------------------------------", flush=True)
     print(f"[ BUILDING TARGET '{PLATFORM}' ]", flush=True)
@@ -177,7 +209,7 @@ def action_build(info: ProjectInfo):
         fail("ISO output would overwrite a build input!")
 
     def run(args: List[str]):
-        logging.info(subprocess.list2cmdline(args))
+        logging.info(command_string(args))
         subprocess.run(args, cwd=SCRIPT_DIR, check=True)
 
     with tempfile.TemporaryDirectory(prefix="kernel-", dir=outputdir) as temp:
@@ -192,7 +224,7 @@ def action_build(info: ProjectInfo):
         iso_output = tempdir / target.outputname
 
         nasm_headers = [arg for path in headers for arg in ("-I", str(path) + "/")]
-        compiler_headers = [arg for path in headers for arg in ("-I", str(path))]
+        compiler_headers = ["-I" + relative_path(path) for path in headers]
 
         # The BIOS loads the boot image at 0x7C00.
         # The first 512 bytes are the bootloader, followed by the kernel at 0x7E00.
@@ -203,6 +235,7 @@ def action_build(info: ProjectInfo):
             fail("Bootloader must be exactly 512 bytes and end with the 0xAA55 boot signature!")
 
         objects = []
+        compile_commands = []
         common_flags = [
             "--target=i386-none-elf",
             "-march=i386",
@@ -226,13 +259,23 @@ def action_build(info: ProjectInfo):
             for index, source in enumerate(sources):
                 obj = tempdir / f"{language}_{index}.o"
                 if language == "asm":
-                    run(["nasm", "-f", "elf32", *nasm_headers, str(source), "-o", str(obj)])
+                    args = ["nasm", "-f", "elf32", *nasm_headers, str(source), "-o", str(obj)]
                 elif language == "c":
-                    run(["clang", *common_flags, "-std=c17", "-c", str(source), "-o", str(obj)])
+                    args = ["clang", *common_flags, "-std=c17", "-x", "c", "-c", relative_path(source), "-o", str(obj)]
                 else:
-                    run(["clang++", *common_flags, "-std=c++20",
+                    args = ["clang++", *common_flags, "-std=c++20",
                          "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
-                         "-fno-use-cxa-atexit", "-c", str(source), "-o", str(obj)])
+                         "-fno-use-cxa-atexit", "-x", "c++", "-c", relative_path(source), "-o", str(obj)]
+
+                # Only C and C++ sources are needed by clangd.
+                if language != "asm":
+                    compile_commands.append({
+                        "directory": str(SCRIPT_DIR),
+                        "command": command_string(args),
+                        "file": relative_path(source),
+                        "output": str(obj)})
+
+                run(args)
                 objects.append(str(obj))
 
         run(["ld.lld", "-m", "elf_i386", "--no-undefined", "-T", str(linker),
@@ -266,6 +309,8 @@ def action_build(info: ProjectInfo):
 
         # Publish only after every build step has succeeded.
         iso_output.replace(output)
+
+    generate_compile_commands(compile_commands)
 
     logging.info(f"Target '{PLATFORM}' build succeeded! Output: '{output}'")
 
