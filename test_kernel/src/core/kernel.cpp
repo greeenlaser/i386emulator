@@ -50,20 +50,20 @@ static void Draw16ColorBorder()
         {
             const ivec currPos = { x, y };
 
-            if (x == 0 && y == 0) (void)DrawChar(char_corner_top_left, currPos, COLOR_YELLOW);
-            else if (x == 79 && y == 0) (void)DrawChar(char_corner_top_right, currPos, COLOR_YELLOW);
-            else if (x == 0 && y == 24) (void)DrawChar(char_corner_bottom_left, currPos, COLOR_YELLOW);
-            else if (x == 79 && y == 24) (void)DrawChar(char_corner_bottom_right, currPos, COLOR_YELLOW);
+            if (x == 0 && y == 0) DrawChar(char_corner_top_left, currPos, COLOR_YELLOW);
+            else if (x == 79 && y == 0) DrawChar(char_corner_top_right, currPos, COLOR_YELLOW);
+            else if (x == 0 && y == 24) DrawChar(char_corner_bottom_left, currPos, COLOR_YELLOW);
+            else if (x == 79 && y == 24) DrawChar(char_corner_bottom_right, currPos, COLOR_YELLOW);
 
             else if (x > 0 && x < 79
                 && (y == 0 || y == 24))
             {
-                (void)DrawChar(char_horizontal_bar, currPos, COLOR_YELLOW);
+                DrawChar(char_horizontal_bar, currPos, COLOR_YELLOW);
             }
             else if (x == 0 || x == 79
                 && (y > 0 && y < 24))
             {
-                (void)DrawChar(char_vertical_bar, currPos, COLOR_YELLOW);
+                DrawChar(char_vertical_bar, currPos, COLOR_YELLOW);
             }
         }
     }
@@ -76,16 +76,24 @@ namespace Kernel::Core
         hardwareInfo = hwinfo;
 
         SetCursorVisibility(false);
-        (void)SetBackgroundColor(COLOR_BLUE);
+        SetBackgroundColor(COLOR_BLUE);
         Draw16ColorBorder();
 
-        char buffer[32]{};
+        char buffer[64];
+        buffer[0] = '\0';
+
+        Insert(buffer, sizeof(buffer), "Extended memory: ", 0);
+
+        const u32 length = GetSize(buffer);
         
-        ToString(GetExtendedMemory(), buffer, sizeof(buffer));
+        ToString(
+            GetExtendedMemory(),
+            buffer + length,
+            sizeof(buffer) - length);
 
         DrawText(
             buffer,
-            { 500, 500 },
+            { 3, 2 },
             COLOR_LIGHT_GRAY);
     }
 
@@ -106,7 +114,7 @@ namespace Kernel::Core
         SetVGAMode(VGAMode::TEXT_16_COLOR);
 
         ClearScreen();
-        (void)SetBackgroundColor(COLOR_BLUE);
+        SetBackgroundColor(COLOR_BLUE);
         SetCursorVisibility(false);
 
         auto draw_centered = [](
