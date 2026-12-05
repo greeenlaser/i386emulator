@@ -8,6 +8,7 @@ import re
 import tempfile
 import json
 import shlex
+import hashlib
 from pathlib import Path
 from dataclasses import dataclass
 from typing import List
@@ -193,6 +194,8 @@ def action_build(info: ProjectInfo):
             fail(f"Include directory '{header}' was not found!")
 
     tools = ["nasm", "ld.lld", "llvm-objcopy", "xorriso"]
+    if c_sources or cpp_sources:
+        tools.append("ccache")
     if c_sources:
         tools.append("clang")
     if cpp_sources:
@@ -202,17 +205,51 @@ def action_build(info: ProjectInfo):
         if shutil.which(tool) is None:
             fail(f"Required build tool '{tool}' was not found in PATH!")
 
+    # Use a shared build directory for both host platforms.
+    # Existing platform-specific output paths remain supported.
     outputdir = target_path(target.outputdir)
-    outputdir.mkdir(parents=True, exist_ok=True)
-    output = outputdir / target.outputname
+    if outputdir.name in ("windows", "linux"):
+        outputdir = outputdir.parent
+
+    outdir = outputdir / "iso"
+    outdir.mkdir(parents=True, exist_ok=True)
+    output = outdir / target.outputname
     if output.resolve() in [boot_source, linker, *asm_sources, *c_sources, *cpp_sources, TOML_PATH]:
         fail("ISO output would overwrite a build input!")
+
+    # Keep object paths stable across builds and independent of source list order.
+    objectdir = outputdir / "temp"
+    objectdir.mkdir(parents=True, exist_ok=True)
+    object_extension = ".obj" if PLATFORM == "windows" else ".o"
+
+    def object_path(source: Path, language: str) -> Path:
+        source_path = relative_path(source)
+        digest = hashlib.sha256(source_path.encode("utf-8")).hexdigest()[:16]
+        return objectdir / f"{language}_{source.stem}_{digest}{object_extension}"
+
+    # If any header is newer than any existing object, rebuild all objects.
+    source_groups = (("asm", asm_sources), ("c", c_sources), ("cpp", cpp_sources))
+    newest_header_time = max(
+        (file.stat().st_mtime_ns
+         for header in headers
+         for file in header.rglob("*")
+         if file.is_file()),
+        default=0)
+
+    rebuild_all = any(
+        obj.is_file() and newest_header_time > obj.stat().st_mtime_ns
+        for language, sources in source_groups
+        for source in sources
+        for obj in (object_path(source, language),))
+
+    if rebuild_all:
+        logging.info("Header files have changed, rebuilding all object files!")
 
     def run(args: List[str]):
         logging.info(command_string(args))
         subprocess.run(args, cwd=SCRIPT_DIR, check=True)
 
-    with tempfile.TemporaryDirectory(prefix="kernel-", dir=outputdir) as temp:
+    with tempfile.TemporaryDirectory(prefix="kernel-", dir=objectdir) as temp:
         tempdir = Path(temp)
         iso_dir = tempdir / "iso"
         iso_dir.mkdir()
@@ -252,18 +289,19 @@ def action_build(info: ProjectInfo):
             "-mno-sse2",
             "-msoft-float",
             "-Os",
+            "-DNDEBUG",
             *compiler_headers
         ]
 
-        for language, sources in (("asm", asm_sources), ("c", c_sources), ("cpp", cpp_sources)):
-            for index, source in enumerate(sources):
-                obj = tempdir / f"{language}_{index}.o"
+        for language, sources in source_groups:
+            for source in sources:
+                obj = object_path(source, language)
                 if language == "asm":
                     args = ["nasm", "-f", "elf32", *nasm_headers, str(source), "-o", str(obj)]
                 elif language == "c":
-                    args = ["clang", *common_flags, "-std=c17", "-x", "c", "-c", relative_path(source), "-o", str(obj)]
+                    args = ["ccache", "clang", *common_flags, "-std=c17", "-x", "c", "-c", relative_path(source), "-o", str(obj)]
                 else:
-                    args = ["clang++", *common_flags, "-std=c++20",
+                    args = ["ccache", "clang++", *common_flags, "-std=c++20",
                          "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
                          "-fno-use-cxa-atexit", "-x", "c++", "-c", relative_path(source), "-o", str(obj)]
 
@@ -275,7 +313,14 @@ def action_build(info: ProjectInfo):
                         "file": relative_path(source),
                         "output": str(obj)})
 
-                run(args)
+                # Reuse object files only if neither sources nor headers have changed.
+                if (not rebuild_all
+                    and obj.is_file()
+                    and obj.stat().st_mtime_ns >= source.stat().st_mtime_ns):
+                    logging.info(f"Skipped compilation of '{source.name}', object file is up to date!")
+                else:
+                    run(args)
+
                 objects.append(str(obj))
 
         run(["ld.lld", "-m", "elf_i386", "--no-undefined", "-T", str(linker),

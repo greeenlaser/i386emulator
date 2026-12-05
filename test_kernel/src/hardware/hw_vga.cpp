@@ -17,4 +17,9 @@ namespace Kernel::Hardware
     {
 
     }
+
+    u8 GetBootVideoMode() { return hardwareInfo->videoMode; }
+    u8 GetBootVideoColumns() { return hardwareInfo->videoColumns; }
+    u8 GetBootVideoRows() { return hardwareInfo->videoRows; }
+    u8 GetVideoAdapter() { return hardwareInfo->videoAdapter; }
 }

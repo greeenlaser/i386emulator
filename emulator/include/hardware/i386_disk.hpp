@@ -50,6 +50,11 @@ namespace i386::Hardware
         //DiskSimulationType simType{};
         //DiskType diskType{};
 
+        //0 = HDD, 1 = floppy, 2 = CD-ROM
+        //u8 diskType = 0;
+        //number of bytes in a single addressable block of disk storage
+        //u16 sectorSize = DEFAULT_HDD_SECTOR_SIZE;
+
         //disk capacity (bytes)
         u64 capacity = DEFAULT_DISK_CAPACITY;
     };

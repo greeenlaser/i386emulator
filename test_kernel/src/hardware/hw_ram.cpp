@@ -7,5 +7,6 @@
 
 namespace Kernel::Hardware
 {
-    
+    u32 GetConventionalMemory() { return scast<u32>(hardwareInfo->conventionalMemoryKiB) * 1024; }
+    u32 GetExtendedMemory() { return scast<u32>(hardwareInfo->extentedMemoryKiB) * 1024; }
 }

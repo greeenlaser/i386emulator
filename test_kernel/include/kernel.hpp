@@ -6,9 +6,12 @@
 #pragma once
 
 #include "macros.hpp"
+#include "hardware.hpp"
 
 namespace Kernel::Core
 {
+    using Hardware::HardwareInfo;
+
     //
     // PHYSICAL MEMORY ADDRESSES
     //
@@ -19,5 +22,21 @@ namespace Kernel::Core
     //VGA graphics mode framebuffer
     static constexpr u32 VGA_GRAPHICS_ADDRESS = 0x000A0000;
 
-    extern "C" void KernelMain();
+    //Main entry point into kernel
+    KEXTC
+    void KernelMain(const HardwareInfo* hardware);
+
+    //Unrecoverable error. Show dedicated diagnostic screen,
+    //disable interrupts and halt the CPU
+    KNORETURN
+    void KernelPanic(
+        const char* title,
+        const char* description,
+        const char* function = nullptr,
+        const char* file = nullptr,
+        const u32 line = 0);
+
+#define KPANIC(title, description) \
+    ::Kernel::Core::KernelPanic( \
+    title, description, __func__, __FILE__, __LINE__)
 }

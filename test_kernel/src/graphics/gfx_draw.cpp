@@ -22,8 +22,8 @@ static bool Is16ColorMode() { return GetVGAMode() == VGAMode::TEXT_16_COLOR; }
 namespace Kernel::Graphics
 {
     u8 GetCorrectTextColor(
-        u8 foreground,
-        u8 background)
+        const u8 foreground,
+        const u8 background)
     {
         if (foreground > 0xF
             || background > 0x7)
@@ -67,11 +67,17 @@ namespace Kernel::Graphics
     }
     void SetBackgroundColor(const u8 color)
     {
-        if (!Is16ColorMode()
-            || color > 0x7)
+        if (!Is16ColorMode())
         {
-            //cannot set background color in 256-color mode
-            return;
+            KPANIC(
+                "COLOR ERROR",
+                "Cannot call in 256-color mode!");
+        }
+        if (color > 0x7)
+        {
+            KPANIC(
+                "COLOR ERROR",
+                "Color was invalid in 16-color mode!");
         }
 
         for (u32 i = 0; i < TEXT_SCREEN_AREA; i++)

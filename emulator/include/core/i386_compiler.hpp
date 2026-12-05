@@ -55,11 +55,10 @@ namespace i386::Core
         array<u8, 4> magic = DISK_FILE_MAGIC;
         //supported disk file version
         //u8 version = DISK_FILE_VERSION;
-        //0 = HDD, 1 = floppy, 2 = CD-ROM
-        //u8 diskType = 0;
-        //number of bytes in a single addressable block of disk storage
-        //u16 sectorSize = DEFAULT_HDD_SECTOR_SIZE;
-        u64 payloadSize{};
+        //total virtual disk capacity in bytes, excluding the header
+        u64 diskSize{};
+        //CRC32 checksum of the entire disk payload
+        u32 checksum{};
     };
 
     //Header written at the top of each bios file

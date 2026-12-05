@@ -32,8 +32,11 @@ _start:
     xor eax, eax
     rep stosb
 
-    ; Enter the C++ kernel
+    ; Pass hardware information to the kernel
+    sub esp, 12
+    push ebx
     call KernelMain
+    add esp, 16
 
     ; Halt CPU if the kernel returns
     cli

@@ -10,13 +10,9 @@ asm=[ "${dir_src}/entry.asm" ]
 c=[]
 cpp=[
     "${dir_src}/core/kernel.cpp",
-    "${dir_src}/hardware/hw_keyboard.cpp",
-    "${dir_src}/hardware/hw_mouse.cpp",
-    "${dir_src}/hardware/hw_ram.cpp",
-    "${dir_src}/hardware/hw_vga.cpp",
-    "${dir_src}/tests/test_graphics.cpp",
-    "${dir_src}/tests/test_hardware.cpp",
-    "${dir_src}/tests/test_memory.cpp",
+    "${dir_src}/std/memory.cpp",
+    "${dir_src}/std/string.cpp",
+    "${dir_src}/std/vector.cpp",
     "${dir_src}/menu/menu_main.cpp",
     "${dir_src}/menu/menu_hwtest.cpp",
     "${dir_src}/menu/menu_memtest.cpp",
@@ -24,6 +20,14 @@ cpp=[
     "${dir_src}/graphics/gfx_draw.cpp",
     "${dir_src}/graphics/gfx_text.cpp",
     "${dir_src}/graphics/gfx_shape.cpp",
+    "${dir_src}/tests/test_graphics.cpp",
+    "${dir_src}/tests/test_hardware.cpp",
+    "${dir_src}/tests/test_memory.cpp",
+    "${dir_src}/hardware/hw_io.cpp",
+    "${dir_src}/hardware/hw_keyboard.cpp",
+    "${dir_src}/hardware/hw_mouse.cpp",
+    "${dir_src}/hardware/hw_ram.cpp",
+    "${dir_src}/hardware/hw_vga.cpp"
 ]
 headers=[ "${dir_include}" ]
 linker="${dir_src}/linker.ld"
@@ -36,13 +40,9 @@ asm=[ "${dir_src}/entry.asm" ]
 c=[]
 cpp=[
     "${dir_src}/core/kernel.cpp",
-    "${dir_src}/hardware/hw_keyboard.cpp",
-    "${dir_src}/hardware/hw_mouse.cpp",
-    "${dir_src}/hardware/hw_ram.cpp",
-    "${dir_src}/hardware/hw_vga.cpp",
-    "${dir_src}/tests/test_graphics.cpp",
-    "${dir_src}/tests/test_hardware.cpp",
-    "${dir_src}/tests/test_memory.cpp",
+    "${dir_src}/std/memory.cpp",
+    "${dir_src}/std/string.cpp",
+    "${dir_src}/std/vector.cpp",
     "${dir_src}/menu/menu_main.cpp",
     "${dir_src}/menu/menu_hwtest.cpp",
     "${dir_src}/menu/menu_memtest.cpp",
@@ -50,6 +50,14 @@ cpp=[
     "${dir_src}/graphics/gfx_draw.cpp",
     "${dir_src}/graphics/gfx_text.cpp",
     "${dir_src}/graphics/gfx_shape.cpp",
+    "${dir_src}/tests/test_graphics.cpp",
+    "${dir_src}/tests/test_hardware.cpp",
+    "${dir_src}/tests/test_memory.cpp",
+    "${dir_src}/hardware/hw_io.cpp",
+    "${dir_src}/hardware/hw_keyboard.cpp",
+    "${dir_src}/hardware/hw_mouse.cpp",
+    "${dir_src}/hardware/hw_ram.cpp",
+    "${dir_src}/hardware/hw_vga.cpp"
 ]
 headers=[ "${dir_include}" ]
 linker="${dir_src}/linker.ld"

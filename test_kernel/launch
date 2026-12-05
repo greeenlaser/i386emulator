@@ -2,10 +2,8 @@
 
 cd "$(dirname "$0")" || exit 1
 
-if [ -f "build/linux/i386_kernel_test.iso" ]; then
-    ISO_PATH="build/linux/i386_kernel_test.iso"
-elif [ -f "build/windows/i386_kernel_test.iso" ]; then
-    ISO_PATH="build/windows/i386_kernel_test.iso"
+if [ -f "build/iso/i386_kernel_test.iso" ]; then
+    ISO_PATH="build/iso/i386_kernel_test.iso"
 else
     echo "ERROR: Could not find bootable kernel ISO! Did you forget to build?"
     echo "Press Enter to exit..."
@@ -16,7 +14,7 @@ fi
 echo "Running i386_kernel_test.iso in RELEASE mode."
 
 exec qemu-system-i386 \
-    -m 16M \
+    -m 2M \
     -vga std \
     -display gtk \
     -cdrom "$ISO_PATH" \
