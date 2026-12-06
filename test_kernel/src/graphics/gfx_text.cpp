@@ -454,4 +454,18 @@ namespace Kernel::Graphics
             //TODO: render text using bitmap font
         }
     }
+    void DrawText(
+        const string& text,
+        const ivec pos,
+        const u8 color,
+        const bool updateCursorPos,
+        const TextOverflowMode textOverflowMode)
+    {
+        DrawText(
+            text.GetData(),
+            pos,
+            color,
+            updateCursorPos,
+            textOverflowMode);
+    }
 }

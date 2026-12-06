@@ -12,33 +12,31 @@
 namespace Kernel::std
 {
     //
-    // MEMORY MANAGEMENT
+    // MEMORY ALLOCATION
     //
 
     //malloc
-    KNODISCARD
-    Result Allocate(
+    void Allocate(
         void** data,
         const u32 size);
     //realloc
-    KNODISCARD
-    Result Reallocate(
+    void Reallocate(
         void** data,
         const u32 newSize);
+    //Grows allocation capacity when required
+    void Grow(
+        void** data,
+        u32* capacity,
+        const u32 requiredBytes);
     //free
-    void Free(void* data);
+    void Free(void** data);
 
     //
-    //  MEMORY OPERATIONS
+    // MEMORY OPERATIONS
     //
 
-    //memcpy
+    //memcpy/memmove
     void Copy(
-        void* dest,
-        const void* source,
-        const u32 size);
-    //memmove
-    void Move(
         void* dest,
         const void* source,
         const u32 size);
@@ -53,10 +51,4 @@ namespace Kernel::std
         const void* first,
         const void* second,
         const u32 size);
-
-    KNODISCARD
-    Result Grow(
-        void** data,
-        size_t* capacity,
-        size_t requiredBytes);
 }

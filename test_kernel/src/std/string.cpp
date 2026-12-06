@@ -4,6 +4,7 @@
 //Read LICENSE.md for more information.
 
 #include "std/string.hpp"
+#include "std/memory.hpp"
 #include "kernel.hpp"
 
 //Converts Unicode code point to a CP437 character byte,
@@ -81,11 +82,371 @@ static void ConvertDigits(
 
 namespace Kernel::std
 {
-    size_t GetSize(const char* text)
+    string::string(const char* text) { Set(text); }
+    string::string(const string& other)
+    {
+        maxSize = other.maxSize;
+        if (other.size) SetBytes(other.data, other.size);
+    }
+    string::string(string&& other) noexcept : 
+        data(other.data),
+        size(other.size),
+        capacity(other.capacity),
+        maxSize(other.maxSize)
+    {
+        other.data = nullptr;
+        other.size = 0;
+        other.capacity = 0;
+        other.maxSize = 0;
+    }
+    string::~string() { Free(); }
+
+    const char* string::GetData() const { return data ? data : ""; }
+    u32 string::GetSize() const { return size; }
+    u32 string::GetCapacity() const { return capacity; }
+    u32 string::GetMaxSize() const { return maxSize; }
+    bool string::IsEmpty() const { return size == 0; }
+
+    void string::SetMaxSize(const u32 newValue)
+    {
+        if (newValue != 0
+            && newValue < size)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Max size was below the current string size!");
+        }
+
+        maxSize = newValue;
+    }
+
+    void string::Insert(
+        const char* text,
+        const u32 index)
+    {
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+
+        InsertBytes(text, index, Kernel::std::GetSize(text));
+    }
+    void string::Insert(
+        const string& text,
+        const u32 index)
+    {
+        InsertBytes(text.GetData(), index, text.GetSize());
+    }
+    void string::InsertBytes(
+        const char* text,
+        const u32 index,
+        const u32 byteCount)
+    {
+        //nothing to insert
+        if (!byteCount) return;
+
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+        if (index > size)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Index exceeded the string size!");
+        }
+        if (size == UINT32_MAX
+            || byteCount > UINT32_MAX - size - 1)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "String size caused an integer overflow!");
+        }
+
+        const u32 newSize = size + byteCount;
+
+        if (maxSize != 0
+            && newSize > maxSize)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "New string size exceeded the maximum size!");
+        }
+
+        //source must not alias the destination allocation
+        if (data
+            && rcast<u32>(text) >= rcast<u32>(data)
+            && rcast<u32>(text) - rcast<u32>(data) <= capacity)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Source text aliased the destination allocation!");
+        }
+
+        //grow allocated capacity, including the null terminator
+        u32 allocatedCapacity = data ? capacity + 1 : 0;
+        void* allocation = data;
+
+        Grow(&allocation, &allocatedCapacity, newSize + 1);
+
+        data = scast<char*>(allocation);
+        capacity = allocatedCapacity - 1;
+
+        //shift existing text forward
+        if (index < size)
+        {
+            Copy(
+                data + index + byteCount,
+                data + index,
+                size + index);
+        }
+
+        //insert text into the resulting gap
+        Copy(
+            data + index,
+            text,
+            byteCount);
+
+        size = newSize;
+        data[size] = '\0';
+    }
+
+    void string::Append(const char* text) { Insert(text, size); }
+    void string::Append(const string& text) { Insert(text, size); }
+    void string::AppendBytes(
+        const char* text,
+        const u32 byteCount)
+    {
+        InsertBytes(text, size, byteCount);
+    }
+
+    void string::Set(const char* text)
+    {
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+
+        SetBytes(text, Kernel::std::GetSize(text));
+    }
+    void string::Set(const string& text)
+    {
+        if (this == &text) return;
+        SetBytes(text.GetData(), text.GetSize());
+    }
+    void string::SetBytes(
+        const char* text,
+        const u32 byteCount)
+    {
+        //empty text clears the existing string
+        if (!byteCount)
+        {
+            Clear();
+            return;
+        }
+
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+        if (byteCount == UINT32_MAX)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "String size caused an integer overflow!");
+        }
+        if (maxSize != 0
+            && byteCount > maxSize)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "New string size exceeded the maximum size!");
+        }
+
+        //source must not alias the destination allocation
+        if (data
+            && rcast<u32>(text) >= rcast<u32>(data)
+            && rcast<u32>(text) - rcast<u32>(data) <= capacity)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Source text aliased the destination allocation!");
+        }
+
+        //grow allocated capacity, including the null terminator
+        u32 allocatedCapacity = data ? capacity + 1 : 0;
+        void* allocation = data;
+
+        Grow(&allocation, &allocatedCapacity, byteCount + 1);
+
+        data = scast<char*>(allocation);
+        capacity = allocatedCapacity - 1;
+
+        //replace existing text
+        Copy(data, text, byteCount);
+
+        size = byteCount;
+        data[size] = '\0';
+    }
+
+    void string::Clear()
+    {
+        size = 0;
+        if (data) data[0] = '\0';
+    }
+    void string::Free()
+    {
+        if (data)
+        {
+            void* allocation = data;
+            Kernel::std::Free(&allocation);
+        }
+
+        data = nullptr;
+        size = 0;
+        capacity = 0;
+        maxSize = 0;
+    }
+
+    template<IsNumber T>
+    string string::ToString(const T value)
+    {
+        //maximum output size including sign, decimal point and null terminator
+        char buffer[327];
+
+        Kernel::std::ToString(value, buffer, sizeof(buffer));
+
+        return string(buffer);
+    }
+
+    template string string::ToString(u8);
+    template string string::ToString(u16);
+    template string string::ToString(u32);
+    template string string::ToString(u64);
+
+    template string string::ToString(i8);
+    template string string::ToString(i16);
+    template string string::ToString(i32);
+    template string string::ToString(i64);
+
+    template string string::ToString(f32);
+    template string string::ToString(f64);
+
+    string& string::operator=(const char* text)
+    {
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+
+        Set(text);
+        return *this;
+    }
+    string& string::operator=(const string& other)
+    {
+        if (this == &other) return *this;
+
+        maxSize = other.maxSize;
+        Set(other);
+        return *this;
+    }
+    string& string::operator=(string&& other) noexcept
+    {
+        if (this == &other) return *this;
+
+        Free();
+
+        data = other.data;
+        size = other.size;
+        capacity = other.capacity;
+        maxSize = other.maxSize;
+
+        other.data = nullptr;
+        other.size = 0;
+        other.capacity = 0;
+        other.maxSize = 0;
+
+        return *this;
+    }
+
+    bool string::operator==(const char* text) const
+    {
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+
+        const u32 textSize = Kernel::std::GetSize(text);
+
+        if (size != textSize) return false;
+        if (!size) return true;
+
+        return Compare(data, text, size) == 0;
+    }
+    bool string::operator==(const string& other) const
+    {
+        if (this == &other) return true;
+        if (size != other.size) return false;
+        if (!size) return true;
+
+        return Compare(data, other.data, size) == 0;
+    }
+
+    string string::operator+(const char* text) const
+    {
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+
+        string result(*this);
+        result.Append(text);
+        return result;
+    }
+    string string::operator+(const string& other) const
+    {
+        string result(*this);
+        result.Append(other);
+        return result;
+    }
+
+    string& string::operator+=(const char* text)
+    {
+        if (!text)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Text was invalid!");
+        }
+
+        Append(text);
+        return *this;
+    }
+    string& string::operator+=(const string& other)
+    {
+        Append(other);
+        return *this;
+    }
+
+    u32 GetSize(const char* text)
     {
         if (!text) return 0;
 
-        size_t length{};
+        u32 length{};
 
         while (text[length] != '\0') ++length;
 
@@ -101,13 +462,13 @@ namespace Kernel::std
         if (!buffer || !bufferSize)
         {
             KPANIC(
-                "CONVERSION ERROR",
+                "STRING ERROR",
                 "Buffer was empty!");
         }
         if (bufferSize < 2)
         {
             KPANIC(
-                "CONVERSION ERROR",
+                "STRING ERROR",
                 "Buffer size was below allowed range!");
         }
 
@@ -185,7 +546,7 @@ namespace Kernel::std
                 if (length + 1 > bufferSize)
                 {
                     KPANIC(
-                        "CONVERSION ERROR",
+                        "STRING ERROR",
                         "Floating point conversion exceeded the buffer size!");
                 }
 
@@ -249,7 +610,7 @@ namespace Kernel::std
         if (requiredSize > bufferSize)
         {
             KPANIC(
-                "CONVERSION ERROR",
+                "STRING ERROR",
                 "Buffer size was above allowed range!");
         }
 
@@ -306,13 +667,15 @@ namespace Kernel::std
         const char* text,
         const u32 index)
     {
-        if (!buffer || !bufferSize)
+        if (!buffer 
+            || !bufferSize)
         {
             KPANIC(
                 "STRING ERROR",
                 "Buffer or buffer size was invalid!");
         }
-        if (!text || text[0] == '\0')
+        if (!text
+            || text[0] == '\0')
         {
             KPANIC(
                 "STRING ERROR", 
@@ -341,7 +704,7 @@ namespace Kernel::std
                 "Index was out of bounds!");
         }
 
-        const size_t insertLength = GetSize(text);
+        const u32 insertLength = GetSize(text);
         if (insertLength >= bufferSize - length)
         {
             KPANIC(
@@ -360,6 +723,42 @@ namespace Kernel::std
         {
             buffer[index + i] = text[i];
         }
+    }
+    void Append(
+        char* buffer,
+        const u32 bufferSize,
+        const char* text)
+    {
+        if (!buffer
+            || !bufferSize)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Buffer or buffer size was invalid!");
+        }
+        if (!text
+            || text[0] == '\0')
+        {
+            KPANIC(
+                "STRING ERROR", 
+                "Text was invalid!");
+        }
+
+        u32 length{};
+        while (length < bufferSize
+            && buffer[length] != '\0')
+        {
+            length++;
+        }
+
+        if (length == bufferSize)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Buffer was not null-terminated!");
+        }
+
+        Insert(buffer, bufferSize, text, length);
     }
 
     void ConvertUTF8ToCP437(

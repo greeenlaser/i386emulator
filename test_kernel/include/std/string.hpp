@@ -5,25 +5,107 @@
 
 #pragma once
 
-#include <stddef.h>
-
 #include "macros.hpp"
-#include "std/memory.hpp"
 
 namespace Kernel::std
 {
     struct string
     {
-        char* data;
-        size_t size;
-        size_t capacity;
-        size_t maxSize;
+        string() = default;
+        string(const char* text);
+        string(const string& other);
+        string(string&& other) noexcept;
+        ~string();
+
+        //
+        // PROPERTIES
+        //
+
+        KNODISCARD
+        const char* GetData() const;
+        KNODISCARD
+        u32 GetSize() const;
+        KNODISCARD
+        u32 GetCapacity() const;
+        KNODISCARD
+        u32 GetMaxSize() const;
+        KNODISCARD
+        bool IsEmpty() const;
+
+        void SetMaxSize(const u32 newValue);
+
+        //
+        // STRING OPERATIONS
+        //
+
+        void Insert(
+            const char* text,
+            const u32 index);
+        void Insert(
+            const string& text,
+            const u32 index);
+        void InsertBytes(
+            const char* text,
+            const u32 index,
+            const u32 byteCount);
+
+        void Append(const char* text);
+        void Append(const string& text);
+        void AppendBytes(
+            const char* text,
+            const u32 byteCount);
+
+        void Set(const char* text);
+        void Set(const string& text);
+        void SetBytes(
+            const char* text,
+            const u32 byteCount);
+
+        //clears text while retaining allocated capacity
+        void Clear();
+        //releases allocated memory and resets the string
+        void Free();
+
+        //
+        // CONVERSION
+        //
+
+        template<IsNumber T>
+        KNODISCARD
+        static string ToString(const T value);
+
+        //
+        // OPERATORS
+        //
+
+        string& operator=(const char* text);
+        string& operator=(const string& other);
+        string& operator=(string&& other) noexcept;
+
+        KNODISCARD
+        bool operator==(const char* text) const;
+        KNODISCARD
+        bool operator==(const string& other) const;
+
+        KNODISCARD
+        string operator+(const char* text) const;
+        KNODISCARD
+        string operator+(const string& other) const;
+
+        string& operator+=(const char* text);
+        string& operator+=(const string& other);
+
+    private:
+        char* data{};
+        u32 size{};
+        u32 capacity{};
+        u32 maxSize{};
     };
 
     //Returns the total number of bytes in the string,
     //including newline characters but excluding the null terminator
     KNODISCARD
-    size_t GetSize(const char* text);
+    u32 GetSize(const char* text);
 
     //Converts a numeric value into a null-terminated string.
     //Integers are converted without rounding,
@@ -42,6 +124,11 @@ namespace Kernel::std
         const u32 bufferSize,
         const char* text,
         const u32 index);
+    //Appends text to the end of the existing text within the buffer capacity
+    void Append(
+        char* buffer,
+        const u32 bufferSize,
+        const char* text);
 
     //Converts UTF8 text to null-terminated CP437 text,
     //caller must provide output buffer and its capacity
@@ -49,108 +136,4 @@ namespace Kernel::std
         const char* text,
         char* output,
         const u32 outputCapacity);
-
-    /*
-    // Source must not alias the destination allocation for insert/append.
-    KNODISCARD
-    Result string_insert_bytes(
-        string* str, 
-        size_t pos, 
-        const char* value, 
-        size_t byteCount)
-    {
-        if (byteCount == 0) return Result::SUCCESS;
-        if (str == NULL || value == NULL) return Result::EMPTY_ARGUMENT;
-        if (pos > str->size) return Result::OUT_OF_BOUNDS;
-        if (str->size == SIZE_MAX 
-            || byteCount > SIZE_MAX - str->size - 1)
-        {
-            return Result::OVERFLOW;
-        }
-
-        size_t newSize = str->size + byteCount;
-
-        if (str->maxSize != 0 
-            && newSize > str->maxSize)
-        {
-            return Result::OUT_OF_BOUNDS;
-        }
-
-        size_t allocatedCapacity = str->data ? str->capacity + 1 : 0;
-
-        void* data = str->data;
-
-        Result result = Grow(&data, &allocatedCapacity, newSize + 1);
-        if (result != Result::SUCCESS) return result;
-
-        str->data = scast<char*>(data);
-        str->capacity = allocatedCapacity - 1;
-
-        Move(str->data + pos + byteCount, str->data + pos, str->size - pos);
-        Copy(str->data + pos, value, byteCount);
-
-        str->size = newSize;
-        str->data[newSize] = '\0';
-
-        return Result::SUCCESS;
-    }
-    KNODISCARD
-    Result string_insert(string* str, size_t pos, const char* value)
-    {
-        if (!value) return Result::EMPTY_ARGUMENT;
-        return string_insert_bytes(str, pos, value, StringLength(value));
-    }
-    KNODISCARD
-    Result string_append_bytes(
-        string* str, 
-        const char* value, 
-        size_t byteCount)
-    {
-        if (byteCount == 0) return Result::SUCCESS;
-        if (!str) return Result::EMPTY_ARGUMENT;
-        return string_insert_bytes(str, str->size, value, byteCount);
-    }
-    KNODISCARD
-    Result string_append(
-        string* str, 
-        const char* value)
-    {
-        if (!value) return Result::EMPTY_ARGUMENT;
-        return string_append_bytes(str, value, StringLength(value));
-    }
-    void string_clear(string* str)
-    {
-        if (!str) return;
-        str->size = 0;
-        if (str->data) str->data[0] = '\0';
-    }
-    void string_free(string* str)
-    {
-        if (!str) return;
-        Free(str->data);
-        *str = (string){0};
-    }
-    KNODISCARD
-    Result string_set_bytes(
-        string* str, 
-        const char* value, 
-        size_t byteCount)
-    {
-        if (!str) return Result::EMPTY_ARGUMENT;
-        string temp = {.maxSize = str->maxSize};
-        Result result = string_append_bytes(&temp, value, byteCount);
-        if (result != Result::SUCCESS) return result;
-        string_free(str);
-        *str = temp;
-        return Result::SUCCESS;
-    }
-    KNODISCARD
-    Result string_set(
-        string* str, 
-        const char* value)
-    {
-        if (!value) return Result::EMPTY_ARGUMENT;
-        return string_set_bytes(str, value, StringLength(value));
-    }
-    */
 }

@@ -28,6 +28,10 @@ namespace Kernel::Hardware
 
     static constexpr u8 VGA_CURSOR_DISABLE_VISIBLE_BIT = 0x20;
 
+    //
+    // HARDWARE INFO 
+    //
+
     struct HardwareInfo
     {
         //RAM
@@ -51,34 +55,43 @@ namespace Kernel::Hardware
         u8 videoAdapter{};
     };
 
-    enum class VGAMode : u8
-    {
-        TEXT_16_COLOR = 0x03, //80x25 characters
-        GFX_256_COLOR = 0x13  //320x200 pixels
-    };
-
     inline const HardwareInfo* hardwareInfo{};
 
+    KNODISCARD
     bool HasFPU();
 
+    KNODISCARD
     u32 GetConventionalMemory();
+    KNODISCARD
     u32 GetExtendedMemory();
+    KNODISCARD
     u32 GetDiskSectorCount();
 
+    KNODISCARD
     u8 GetBootVideoMode();
+    KNODISCARD
     u8 GetBootVideoColumns();
+    KNODISCARD
     u8 GetBootVideoRows();
+    KNODISCARD
     u8 GetVideoAdapter();
 
+    KNODISCARD
     u8 GetBootDrive();
+    KNODISCARD
     u8 GetDriveCount();
+    KNODISCARD
     u16 GetDiskCylinders();
+    KNODISCARD
     u16 GetDiskHeads();
+    KNODISCARD
     u16 GetDiskSectorsPerTrack();
+    KNODISCARD
     u32 GetDiskSectorCount();
 
-    VGAMode GetVGAMode();
-    void SetVGAMode(VGAMode mode);
+    //
+    // IO BUS
+    //
 
     //Read data from an IO port
     u32 ReadIO(
@@ -90,4 +103,53 @@ namespace Kernel::Hardware
         const u16 port,
         const u32 value,
         const u8 size);
+
+    //
+    // VGA
+    //
+
+    enum class VGAMode : u8
+    {
+        TEXT_16_COLOR = 0x03, //80x25 characters
+        GFX_256_COLOR = 0x13  //320x200 pixels
+    };
+
+    VGAMode GetVGAMode();
+    void SetVGAMode(VGAMode mode);
+
+    //
+    // RAM
+    //
+
+    //Reads bytes from a physical memory address
+    void ReadMemory(
+        const u32 address,
+        void* destination,
+        const u32 size);
+
+    //Writes bytes into a physical memory address
+    void WriteMemory(
+        const u32 address,
+        const void* source,
+        const u32 size);
+
+    //Copies bytes between physical memory addresses
+    void CopyMemory(
+        const u32 source,
+        const u32 destination,
+        const u32 size);
+
+    //Fills a physical memory range with a byte value
+    void FillMemory(
+        const u32 address,
+        const u8 value,
+        const u32 size);
+
+    //Compares bytes between physical memory addresses,
+    //returns zero if identical or the difference between the first differing bytes
+    KNODISCARD
+    i32 CompareMemory(
+        const u32 first,
+        const u32 second,
+        const u32 size);
 }

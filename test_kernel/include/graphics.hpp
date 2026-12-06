@@ -6,10 +6,12 @@
 #pragma once
 
 #include "std/vec.hpp"
+#include "std/string.hpp"
 
 namespace Kernel::Graphics
 {
     using Kernel::std::ivec;
+    using Kernel::std::string;
 
     //
     // SCREEN
@@ -131,6 +133,14 @@ namespace Kernel::Graphics
     //set updateCursorPos to true to set the cursor pos to the end of this text
     void DrawText(
         const char* text,
+        const ivec pos = {},
+        const u8 color = COLOR_LIGHT_GRAY,
+        const bool updateCursorPos = true,
+        const TextOverflowMode textOverflowMode = TextOverflowMode::IGNORE);
+    //Draw any text length to chosen position with optional text overflow mode,
+    //set updateCursorPos to true to set the cursor pos to the end of this text
+    void DrawText(
+        const string& text,
         const ivec pos = {},
         const u8 color = COLOR_LIGHT_GRAY,
         const bool updateCursorPos = true,

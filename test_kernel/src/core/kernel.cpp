@@ -15,6 +15,7 @@
 #include "hardware.hpp"
 
 using Kernel::std::ivec;
+using Kernel::std::string;
 using Kernel::std::GetSize;
 using Kernel::std::ToString;
 using Kernel::std::Insert;
@@ -79,22 +80,10 @@ namespace Kernel::Core
         SetBackgroundColor(COLOR_BLUE);
         Draw16ColorBorder();
 
-        char buffer[64];
-        buffer[0] = '\0';
+        string exmem = string("Extended memory: ") 
+            + string::ToString(GetExtendedMemory() / 1024) + " KiB";
 
-        Insert(buffer, sizeof(buffer), "Extended memory: ", 0);
-
-        const u32 length = GetSize(buffer);
-        
-        ToString(
-            GetExtendedMemory(),
-            buffer + length,
-            sizeof(buffer) - length);
-
-        DrawText(
-            buffer,
-            { 3, 2 },
-            COLOR_LIGHT_GRAY);
+        DrawText(exmem, { 3, 2 });
     }
 
     void KernelPanic(

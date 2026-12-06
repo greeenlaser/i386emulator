@@ -22,15 +22,6 @@ using i8 = int8_t;
 using f64 = double;
 using f32 = float;
 
-enum class Result {
-    SUCCESS,
-    EMPTY_ARGUMENT,
-    INVALID_ARGUMENT,
-    OUT_OF_BOUNDS,
-    ALLOCATION_FAILED,
-    OVERFLOW
-};
-
 //detect cl compiler
 #if defined(_MSC_VER) && !defined(__clang__)
     #define KMSVC
