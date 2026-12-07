@@ -10,8 +10,8 @@
 
 using Kernel::std::ivec;
 using Kernel::std::ConvertUTF8ToCP437;
-using Kernel::Core::VGA_TEXT_ADDRESS;
-using Kernel::Core::VGA_GRAPHICS_ADDRESS;
+using Kernel::Hardware::VGA_TEXT_ADDRESS;
+using Kernel::Hardware::VGA_GRAPHICS_ADDRESS;
 using Kernel::Hardware::VGA_CRTC_INDEX_PORT;
 using Kernel::Hardware::VGA_CRTC_DATA_PORT;
 using Kernel::Hardware::VGA_CURSOR_SHAPE_START;

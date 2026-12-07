@@ -12,16 +12,6 @@ namespace Kernel::Core
 {
     using Hardware::HardwareInfo;
 
-    //
-    // PHYSICAL MEMORY ADDRESSES
-    //
-
-    //VGA text mode framebuffer
-    static constexpr u32 VGA_TEXT_ADDRESS = 0x000B8000;
-
-    //VGA graphics mode framebuffer
-    static constexpr u32 VGA_GRAPHICS_ADDRESS = 0x000A0000;
-
     //Main entry point into kernel
     KEXTC
     void KernelMain(const HardwareInfo* hardware);

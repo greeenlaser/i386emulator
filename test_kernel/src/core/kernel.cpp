@@ -9,7 +9,7 @@
 #include <intrin.h>
 #endif
 
-#include "std/vec.hpp"
+#include "std/math.hpp"
 #include "std/string.hpp"
 #include "graphics.hpp"
 #include "hardware.hpp"

@@ -442,6 +442,29 @@ namespace Kernel::std
         return *this;
     }
 
+    char& string::operator[](const u32 index)
+    {
+        if (index >= size)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Index exceeded the string size!");
+        }
+
+        return data[index];
+    }
+    const char& string::operator[](const u32 index) const
+    {
+        if (index >= size)
+        {
+            KPANIC(
+                "STRING ERROR",
+                "Index exceeded the string size!");
+        }
+
+        return data[index];
+    }
+
     u32 GetSize(const char* text)
     {
         if (!text) return 0;

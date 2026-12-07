@@ -7,7 +7,7 @@
 #include "kernel.hpp"
 #include "hardware.hpp"
 
-using Kernel::Core::VGA_GRAPHICS_ADDRESS;
+using Kernel::Hardware::VGA_GRAPHICS_ADDRESS;
 using Kernel::Hardware::VGAMode;
 using Kernel::Hardware::GetVGAMode;
 

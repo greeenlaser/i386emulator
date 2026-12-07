@@ -95,6 +95,11 @@ namespace Kernel::std
         string& operator+=(const char* text);
         string& operator+=(const string& other);
 
+        KNODISCARD
+        char& operator[](const u32 index);
+        KNODISCARD
+        const char& operator[](const u32 index) const;
+
     private:
         char* data{};
         u32 size{};

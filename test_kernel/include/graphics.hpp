@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "std/vec.hpp"
+#include "std/math.hpp"
 #include "std/string.hpp"
 
 namespace Kernel::Graphics

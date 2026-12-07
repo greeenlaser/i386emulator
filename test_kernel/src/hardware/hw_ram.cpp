@@ -8,6 +8,8 @@
 
 using Kernel::Hardware::GetConventionalMemory;
 using Kernel::Hardware::GetExtendedMemory;
+using Kernel::Hardware::MAX_PHYSICAL_ADDRESS;
+using Kernel::Hardware::EXTENDED_MEMORY_START;
 
 enum class MemoryRangeError
 {
@@ -24,15 +26,13 @@ static MemoryRangeError ValidateMemoryRange(
 {
     if (!size) return MemoryRangeError::EMPTY_RANGE;
 
-    if (size - 1 > 0xFFFFFFFFu - address)
+    if (size - 1 > MAX_PHYSICAL_ADDRESS - address)
     {
         return MemoryRangeError::ADDRESS_OVERFLOW;
     }
 
     const u32 conventionalSize = GetConventionalMemory();
     const u32 extendedSize = GetExtendedMemory();
-
-    static constexpr u32 extendedStart = 0x00100000;
 
     //conventional RAM
     if (address < conventionalSize)
@@ -43,13 +43,13 @@ static MemoryRangeError ValidateMemoryRange(
     }
 
     //reserved memory between conventional and extended RAM
-    if (address < extendedStart)
+    if (address < EXTENDED_MEMORY_START)
     {
         return MemoryRangeError::RESERVED_MEMORY;
     }
 
     //extended RAM
-    const u32 offset = address - extendedStart;
+    const u32 offset = address - EXTENDED_MEMORY_START;
 
     if (offset >= extendedSize
         || size > extendedSize - offset)
@@ -207,7 +207,7 @@ namespace Kernel::Hardware
 
         for (u32 i = 0; i < size; i++)
         {
-            if (a[i] != b[1]) return scast<i32>(a[i]) - scast<i32>(b[i]);
+            if (a[i] != b[i]) return scast<i32>(a[i]) - scast<i32>(b[i]);
         }
 
         return 0;

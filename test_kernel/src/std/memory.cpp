@@ -5,13 +5,17 @@
 
 #include "std/memory.hpp"
 #include "kernel.hpp"
+#include "hardware.hpp"
 
 using Kernel::Hardware::GetExtendedMemory;
 using Kernel::Hardware::CopyMemory;
 using Kernel::Hardware::FillMemory;
 using Kernel::Hardware::CompareMemory;
+using Kernel::Hardware::MAX_PHYSICAL_ADDRESS;
+using Kernel::Hardware::HEAP_START;
+using Kernel::Hardware::HEAP_ALIGNMENT;
 
-struct alignas(8) MemoryBlock
+struct alignas(HEAP_ALIGNMENT) MemoryBlock
 {
     u32 size{};
     bool isFree{};
@@ -20,16 +24,13 @@ struct alignas(8) MemoryBlock
     MemoryBlock* previous{};
 };
 
-static constexpr u32 HEAP_START = 0x00100000;
-static constexpr u32 HEAP_ALIGNMENT = 8;
-
 static MemoryBlock* firstBlock{};
 static bool heapInitialized{};
 
 //Align allocation size to the heap allocation
 static u32 AlignSize(const u32 size)
 {
-    if (size > 0xFFFFFFFFu - (HEAP_ALIGNMENT - 1))
+    if (size > MAX_PHYSICAL_ADDRESS - (HEAP_ALIGNMENT - 1))
     {
         KPANIC(
             "ALLOCATION ERROR",
@@ -115,28 +116,6 @@ static void MergeBlock(MemoryBlock* block)
 
 namespace Kernel::std
 {
-    /*
-    static inline Result Resize(
-        void** data,
-        size_t byteCount)
-    {
-        if (data == NULL) return Result::EMPTY_ARGUMENT;
-        if (byteCount == 0)
-        {
-            Free(*data);
-            *data = NULL;
-            return Result::SUCCESS;
-        }
-
-        void* resized = *data;
-        Result res = Reallocate(&resized, byteCount);
-        if (res != Result::SUCCESS) return res;
-
-        *data = resized;
-        return Result::SUCCESS;
-    }
-    */
-
     void Allocate(
         void** data,
         const u32 size)

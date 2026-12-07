@@ -10,6 +10,32 @@
 namespace Kernel::Hardware
 {
     //
+    // PHYSICAL MEMORY ADDRESSES
+    //
+
+    //start of extended RAM (1 MiB)
+    static constexpr u32 EXTENDED_MEMORY_START = 0x00100000;
+
+    //highest address in the 32-bit physical address space
+    static constexpr u32 MAX_PHYSICAL_ADDRESS = 0xFFFFFFFFu;
+
+    //VGA text mode framebuffer
+    static constexpr u32 VGA_TEXT_ADDRESS = 0x000B8000;
+
+    //VGA graphics mode framebuffer
+    static constexpr u32 VGA_GRAPHICS_ADDRESS = 0x000A0000;
+
+    //
+    // HEAP CONFIGURATION
+    //
+
+    //start of the kernel heap
+    static constexpr u32 HEAP_START = 0x00100000;
+
+    //heap allocation alignment in bytes
+    static constexpr u32 HEAP_ALIGNMENT = 8;
+
+    //
     // VGA IO PORT ADDRESSES
     //
 
